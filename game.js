@@ -481,12 +481,21 @@
       pts.push({ x: nx, y: ny });
       x = nx; y = ny;
     }
+    const fdIce = { density: 0, friction: 0.13, filterCategoryBits: CAT.GROUND, filterMaskBits: 0xffff };
+    const fdWet = { density: 0, friction: 0.32, filterCategoryBits: CAT.GROUND, filterMaskBits: 0xffff };
+    let curSurface = "ground";
+    function fdFor(surface) {
+      if (surface === "ice") return fdIce;
+      if (surface === "wet") return fdWet;
+      return fdGround;
+    }
     function flush() {
       if (pts.length >= 2) {
-        paths.push(pts.map(function (p) { return { x: p.x, y: p.y }; }));
+        const surface = curSurface || "ground";
+        paths.push({ pts: pts.map(function (p) { return { x: p.x, y: p.y }; }), surface: surface });
         const shape = pts.length > 2 ? new pl.Chain(pts, false) : new pl.Edge(pts[0], pts[1]);
-        const fx = groundBody.createFixture({ shape: shape, ...fdGround });
-        fx.setUserData({ kind: "ground" });
+        const fx = groundBody.createFixture({ shape: shape, ...fdFor(surface) });
+        fx.setUserData({ kind: surface === "ice" || surface === "wet" ? surface : "ground" });
       }
       pts.length = 0;
     }
@@ -701,6 +710,106 @@
         fx.setUserData({ kind: "wall" });
         return api;
       },
+      surface(kind) {
+        flush();
+        curSurface = kind || "ground";
+        return api;
+      },
+      ice(len) {
+        flush();
+        curSurface = "ice";
+        push(x + len, y);
+        flush();
+        curSurface = "ground";
+        return api;
+      },
+      wet(len) {
+        flush();
+        curSurface = "wet";
+        push(x + len, y);
+        flush();
+        curSurface = "ground";
+        return api;
+      },
+      gate(opts) {
+        opts = opts || {};
+        flush();
+        const period = opts.period != null ? opts.period : 3.6;
+        const openFor = opts.openFor != null ? opts.openFor : 1.55;
+        const phase = opts.phase || 0;
+        const h = opts.h != null ? opts.h : 2.15;
+        const gx = x + 0.45;
+        const body = world.createBody({ type: "kinematic", position: { x: gx, y: y + h * 0.5 } });
+        const fx = body.createFixture({
+          shape: new pl.Box(0.16, h * 0.5),
+          density: 0, friction: 0.7,
+          filterCategoryBits: CAT.PROP, filterMaskBits: 0xffff
+        });
+        fx.setUserData({ kind: "gate" });
+        props.push({ kind: "gate", body: body, x: gx, y0: y, h: h, period: period, openFor: openFor, phase: phase, open: false });
+        pts.push({ x: x, y: y });
+        push(x + 1.15, y);
+        return api;
+      },
+      mover(opts) {
+        opts = opts || {};
+        flush();
+        const w = opts.w != null ? opts.w : 1.35;
+        const h = opts.h != null ? opts.h : 1.15;
+        const period = opts.period != null ? opts.period : 3.2;
+        const phase = opts.phase || 0;
+        const mx = x + w * 0.5 + 0.2;
+        const yDown = y + h * 0.5 + 0.02;
+        const yUp = yDown + 2.7;
+        const body = world.createBody({ type: "kinematic", position: { x: mx, y: yUp } });
+        const fx = body.createFixture({
+          shape: new pl.Box(w * 0.5, h * 0.5),
+          density: 0, friction: 0.55,
+          filterCategoryBits: CAT.PROP, filterMaskBits: 0xffff
+        });
+        fx.setUserData({ kind: "mover" });
+        props.push({ kind: "mover", body: body, x: mx, w: w, h: h, y0: y, yUp: yUp, yDown: yDown, period: period, openFor: opts.openFor, phase: phase, down: false });
+        pts.push({ x: x, y: y });
+        push(x + w + 0.7, y);
+        return api;
+      },
+      crossing(opts) {
+        opts = opts || {};
+        flush();
+        const gap = opts.gap != null ? opts.gap : 3.7;
+        const period = opts.period != null ? opts.period : 4.4;
+        const openFor = opts.openFor != null ? opts.openFor : 2.25;
+        const phase = opts.phase || 0;
+        const thick = 0.22;
+        const platW = gap + 0.6;
+        const y0 = y, x0 = x;
+        const inX = x0 + gap * 0.5;
+        const outX = inX + platW + 1.4;
+        const body = world.createBody({ type: "kinematic", position: { x: inX, y: y0 } });
+        const fx = body.createFixture({
+          shape: new pl.Box(platW * 0.5, thick),
+          density: 0, friction: 0.95,
+          filterCategoryBits: CAT.GROUND, filterMaskBits: 0xffff
+        });
+        fx.setUserData({ kind: "crossing" });
+        props.push({
+          kind: "crossing", body: body, x: inX, y0: y0, gap: gap, platW: platW, thick: thick,
+          inX: inX, outX: outX, period: period, openFor: openFor, phase: phase, open: true
+        });
+        x = x0 + gap;
+        pts.push({ x: x, y: y0 });
+        return api;
+      },
+      dockBay(zoneW, maxVx) {
+        const zw = zoneW == null ? 6.4 : zoneW;
+        const gx = x + 0.55;
+        push(x + zw + 0.35, y);
+        goal = { x: gx, y: y, w: zw, h: 3.6, stop: true, dock: true, maxVx: maxVx == null ? 2.4 : maxVx };
+        killY = Math.min(killY, y - 8);
+        flush();
+        x += 3.4;
+        return api;
+      },
       goal(pad) {
         const p = pad == null ? 8 : pad;
         const gx = x + 2.2;
@@ -734,10 +843,10 @@
 
   const LEVELS = [
     {
-      id: 1, name: "場地熱身", hint: "輕踩油門，到旗門前緩緩煞車。衝過頭會掉出斷崖。",
-      par3: 13, par2: 20, cargo: false,
-      bot: [{ x: 0, v: 4.6 }, { x: 12, v: 5.4 }, { x: 22, v: 4.2 }, { x: 30, v: 1.2 }],
-      build: function (b) { b.pad(8).flat(16).flat(6).goalStop(5.4); }
+      id: 1, name: "場地熱身", hint: "這是練習：輕輕加油，看到旗門就收油煞車。跑道夠長，慢慢停就過關；但油門踩死還是會衝出斷崖。",
+      par3: 21, par2: 30, cargo: false,
+      bot: [{ x: 0, v: 3.8 }, { x: 14, v: 4.6 }, { x: 28, v: 3.4 }, { x: 40, v: 1.15 }],
+      build: function (b) { b.pad(10).flat(22).flat(10).goalStop(7.4, 3.8); }
     },
     {
       id: 2, name: "緩坡來回", hint: "上坡多給一點油，下坡先收。谷底太快會衝不上對向斜坡，甚至飛出去。",
@@ -847,6 +956,80 @@
         b.pad(8).flat(4).slope(7, 2.3).flat(2.2).slope(6, -2.3).flat(3)
           .bridge(8, 1.1).flat(4).leap(1.85, 0.52, 7.0).flat(3)
           .bump(4.2, 0.55).flat(3).bump(4, 0.5).flat(8).goalStop(5.6, 3.4);
+      }
+    },
+    {
+      id: 13, name: "結冰下坡", hint: "下坡是結冰路面，抓地力很差。先收油，在冰上輕煞，太快會滑出去或撞牆翻車。",
+      par3: 28, par2: 40, cargo: false,
+      bot: [
+        { x: 0, v: 4.2 }, { x: 12, v: 4.6 }, { x: 20, v: 2.2 }, { x: 30, v: 1.6 },
+        { x: 42, v: 2.4 }, { x: 54, v: 1.2 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(6).slope(5, 0.7).flat(2)
+          .surface("ice").slope(11, -2.55).flat(4).surface("ground")
+          .slope(4, 1.65).flat(8).goalStop(5.4, 3.0);
+      }
+    },
+    {
+      id: 14, name: "活動棧橋", hint: "缺口上的棧橋會定時移開。等橋回來再過，衝太快會直接掉進缺口。",
+      par3: 26, par2: 38, cargo: false,
+      bot: [
+        { x: 0, v: 4.4 }, { x: 12, v: 4.2 }, { x: 20, v: 1.4 }, { x: 30, v: 4.0 },
+        { x: 42, v: 1.3 }, { x: 52, v: 3.8 }, { x: 64, v: 1.2 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(12).crossing({ period: 4.6, openFor: 2.7, phase: 0, gap: 3.2 }).flat(12).goalStop(5.4, 3.0);
+      }
+    },
+    {
+      id: 15, name: "定時閘門", hint: "閘門會定時開合。停在門外等到打開，硬闖會撞門。",
+      par3: 35, par2: 48, cargo: false,
+      bot: [
+        { x: 0, v: 4.2 }, { x: 12, v: 3.8 }, { x: 20, v: 1.2 }, { x: 30, v: 3.6 },
+        { x: 40, v: 1.2 }, { x: 52, v: 2.4 }, { x: 64, v: 1.15 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(12).gate({ period: 4.4, openFor: 2.15, phase: 0 }).flat(12)
+          .gate({ period: 4.4, openFor: 2.15, phase: 2.5 }).flat(10).goalStop(5.4, 3.0);
+      }
+    },
+    {
+      id: 16, name: "碼頭卸貨", hint: "把陶罐完整停進卸貨月台。顛簸會弄掉罐子；衝過頭會掉進海裡，沒卸到也不算過關。",
+      par3: 36, par2: 50, cargo: true,
+      bot: [
+        { x: 0, v: 3.4 }, { x: 10, v: 3.6 }, { x: 20, v: 3.0 }, { x: 32, v: 2.6 },
+        { x: 44, v: 1.8 }, { x: 56, v: 1.15 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(6).bump(3.6, 0.42).flat(5).slope(5, 0.55).slope(5, -0.55)
+          .flat(6).bump(3.4, 0.36).flat(8).dockBay(6.6, 2.3);
+      }
+    },
+    {
+      id: 17, name: "夜路風雨", hint: "夜路視線差，潮濕路面容易滑，坡頂還有側風。慢開、看清再過，油門踩死會被吹出去。",
+      par3: 36, par2: 50, cargo: false, night: true,
+      wind: { x0: 28, x1: 48, fx: 0, fy: 22 },
+      bot: [
+        { x: 0, v: 3.8 }, { x: 12, v: 4.0 }, { x: 22, v: 2.4 }, { x: 34, v: 3.2 },
+        { x: 46, v: 2.0 }, { x: 58, v: 1.2 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(6).wet(8).flat(3).slope(6, 1.35).flat(3)
+          .surface("wet").slope(8, -1.6).flat(4).surface("ground")
+          .crest(7, 1.05, 0).flat(8).goalStop(5.4, 3.0);
+      }
+    },
+    {
+      id: 18, name: "綜合夜試", hint: "夜路裡先等棧橋回來再過，潮濕路段別催油，最後把陶罐完整停進卸貨月台。",
+      par3: 28, par2: 42, cargo: true, night: true,
+      bot: [
+        { x: 0, v: 3.2 }, { x: 12, v: 3.6 }, { x: 22, v: 2.0 }, { x: 36, v: 3.4 },
+        { x: 50, v: 2.0 }, { x: 64, v: 1.15 }
+      ],
+      build: function (b) {
+        b.pad(8).flat(12).crossing({ period: 5.0, openFor: 3.1, phase: 0, gap: 2.9 })
+          .flat(8).wet(6).flat(6).dockBay(6.6, 2.3);
       }
     }
   ];
@@ -1937,20 +2120,46 @@
       ctx.restore();
     }
   }
+  function pathPts(path) {
+    return (path && path.pts) ? path.pts : path;
+  }
+  function pathSurface(path) {
+    return (path && path.surface) ? path.surface : "ground";
+  }
   function drawTerrain() {
     if (!meta || !meta.paths || !meta.paths.length) return;
     for (let i = 0; i < meta.paths.length; i++) {
-      const pts = meta.paths[i];
+      const path = meta.paths[i];
+      const pts = pathPts(path);
+      const surface = pathSurface(path);
       if (!pts || pts.length < 2) continue;
       fillContourSection(pts);
-      strokeGrassEdge(function () {
+      if (surface === "ice" || surface === "wet") {
         ctx.beginPath();
         for (let k = 0; k < pts.length; k++) {
-          const x = wx(pts[k].x), y = wy(pts[k].y) - 2;
+          const x = wx(pts[k].x), y = wy(pts[k].y) - 1;
           if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
-      });
-      strokeGrassBlades(pts);
+        ctx.strokeStyle = surface === "ice" ? "rgba(190,230,255,0.92)" : "rgba(70,110,140,0.55)";
+        ctx.lineWidth = surface === "ice" ? 10 : 8;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        if (surface === "ice" && !fxIsLow()) {
+          ctx.strokeStyle = "rgba(255,255,255,0.55)";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      } else {
+        strokeGrassEdge(function () {
+          ctx.beginPath();
+          for (let k = 0; k < pts.length; k++) {
+            const x = wx(pts[k].x), y = wy(pts[k].y) - 2;
+            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+        });
+        strokeGrassBlades(pts);
+      }
     }
   }
   function drawMenuGround() {
@@ -2237,6 +2446,60 @@
   }
 
   // ---------- 逐步模擬 ----------
+  function stepSpecials(t, dt) {
+    if (!meta) return;
+    const props = meta.props || [];
+    for (let i = 0; i < props.length; i++) {
+      const pr = props[i];
+      if (!pr || !pr.body) continue;
+      if (pr.kind === "gate" || pr.kind === "mover") {
+        const ph = ((t + (pr.phase || 0)) % pr.period + pr.period) % pr.period;
+        const openFor = pr.openFor != null ? pr.openFor : pr.period * 0.5;
+        const wantOpen = ph < openFor;
+        const closedY = pr.kind === "gate" ? (pr.y0 + pr.h * 0.5) : pr.yDown;
+        const openY = pr.kind === "gate" ? (pr.y0 + pr.h * 0.5 + 2.6) : pr.yUp;
+        const ty = wantOpen ? openY : closedY;
+        const cur = pr.body.getPosition();
+        const dy = ty - cur.y;
+        if (Math.abs(dy) < 0.05) {
+          pr.body.setLinearVelocity({ x: 0, y: 0 });
+          pr.body.setTransform({ x: cur.x, y: ty }, 0);
+        } else {
+          let vy = dy * 7;
+          if (vy > 3.2) vy = 3.2;
+          if (vy < -3.2) vy = -3.2;
+          pr.body.setLinearVelocity({ x: 0, y: vy });
+        }
+        const bottom = (Math.abs(dy) < 0.05 ? ty : cur.y) - pr.h * 0.5;
+        const roadY = pr.y0 != null ? pr.y0 : (pr.yDown - pr.h * 0.5);
+        pr.open = bottom > roadY + 1.55;
+        pr.down = !pr.open;
+      } else if (pr.kind === "crossing") {
+        const ph = ((t + (pr.phase || 0)) % pr.period + pr.period) % pr.period;
+        const wantOpen = ph < pr.openFor;
+        const tx = wantOpen ? pr.inX : pr.outX;
+        const cur = pr.body.getPosition();
+        const dx = tx - cur.x;
+        if (Math.abs(dx) < 0.06) {
+          pr.body.setLinearVelocity({ x: 0, y: 0 });
+          pr.body.setTransform({ x: tx, y: pr.y0 }, 0);
+        } else {
+          let vx = dx * 6;
+          if (vx > 3.4) vx = 3.4;
+          if (vx < -3.4) vx = -3.4;
+          pr.body.setLinearVelocity({ x: vx, y: 0 });
+        }
+        pr.open = Math.abs((Math.abs(dx) < 0.06 ? tx : cur.x) - pr.inX) < Math.max(0.55, pr.platW * 0.22);
+      }
+    }
+    if (level && level.wind && car && car.chassis && (st === "play")) {
+      const w = level.wind;
+      const p = car.chassis.getPosition();
+      if (p.x >= (w.x0 || 0) && p.x <= (w.x1 != null ? w.x1 : 1e9)) {
+        car.chassis.applyForceToCenter({ x: w.fx || 0, y: w.fy || 0 }, true);
+      }
+    }
+  }
   function stepSim(dt) {
     if (!world || !car) return;
     if (!botMode) updatePedalStrength(dt);
@@ -2251,11 +2514,13 @@
       applyDrive(car);
       stepVfx(dt);
       if (motorAt === 0 && (car.gas || car.brake)) motorAt = performance.now();
+      stepSpecials(tRun, dt);
     } else {
       car.gas = 0; car.brake = 0;
       updateRevState(dt);
       applyDrive(car);
       if (st === "result") stepVfx(dt);
+      stepSpecials(tRun, dt);
     }
     world.step(dt, CFG.VEL_IT, CFG.POS_IT);
     world.clearForces();
@@ -2291,7 +2556,7 @@
     tickImpactAudio();
     const p = car.chassis.getPosition();
     if (p.y < (meta.killY != null ? meta.killY : CFG.KILL_Y)) {
-      finishRun(false, "掉出跑道");
+      finishRun(false, (meta.goal && meta.goal.dock) ? "掉出碼頭" : "掉出跑道");
       return;
     }
     if (wreckReason) {
@@ -2310,7 +2575,8 @@
       tGoal = 0;
     } else if (inGoal() && chassisUpright()) {
       tGoal += dt;
-      if (tGoal >= CFG.GOAL_HOLD) finishRun(true, "穩當到達");
+      const hold = (meta.goal && meta.goal.dock) ? Math.max(CFG.GOAL_HOLD, 0.55) : CFG.GOAL_HOLD;
+      if (tGoal >= hold) finishRun(true, (meta.goal && meta.goal.dock) ? "卸貨完成" : "穩當到達");
     } else {
       tGoal = 0;
     }
@@ -2387,6 +2653,27 @@
     if (meta && meta.goal && meta.goal.stop) {
       const d = meta.goal.x - p.x;
       if (d < 9) want = Math.min(want, 1.15 + Math.max(0, d) * 0.28);
+    }
+    if (meta && meta.props) {
+      for (let i = 0; i < meta.props.length; i++) {
+        const pr = meta.props[i];
+        if (!pr || (pr.kind !== "gate" && pr.kind !== "mover" && pr.kind !== "crossing")) continue;
+        const d = pr.x - p.x;
+        if (pr.kind === "crossing") {
+          const lip = (pr.gap || 3.6) * 0.5 + 1.0;
+          if (!pr.open && d > -1 && d < 10) {
+            want = Math.min(want, d < lip + 1.4 ? 0 : 0.45);
+          } else if (pr.open && d > -1 && d < 11) {
+            want = Math.max(want, level && level.cargo ? 3.3 : 5.2);
+          }
+        } else {
+          if (d > -1.0 && d < 10 && !pr.open) {
+            want = Math.min(want, d < 6.0 ? 0 : 0.4);
+          } else if (d > 0 && d < 7 && pr.open) {
+            want = Math.max(want, 4.2);
+          }
+        }
+      }
     }
     const err = want - v.x;
     const pitch = wrapAng(car.chassis.getAngle());
@@ -3369,16 +3656,24 @@
     if (!meta) return;
     const g = meta.goal;
     const x = wx(g.x + 0.3), y0 = wy(g.y), y1 = wy(g.y + 2.6);
+    ctx.fillStyle = g.dock ? "rgba(196, 132, 40, 0.22)" : "rgba(31,122,111,0.18)";
+    ctx.fillRect(wx(g.x), wy(g.y + g.h), g.w * ppm, g.h * ppm);
+    // 月台邊線
+    if (g.dock) {
+      ctx.strokeStyle = "rgba(255,210,120,0.85)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(wx(g.x), wy(g.y + 1.6), g.w * ppm, 1.6 * ppm);
+      ctx.setLineDash([]);
+    }
     ctx.strokeStyle = palette.ink; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
-    ctx.fillStyle = palette.flag;
+    ctx.fillStyle = g.dock ? "#d08a28" : palette.flag;
     ctx.beginPath();
     ctx.moveTo(x, y1);
     ctx.lineTo(x + 28, y1 + 12);
     ctx.lineTo(x, y1 + 24);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "rgba(31,122,111,0.18)";
-    ctx.fillRect(wx(g.x), wy(g.y + g.h), g.w * ppm, g.h * ppm);
   }
 
   function drawProceduralProp(kind, x, y, scale) {
@@ -3451,8 +3746,10 @@
     const viewL = camX - 3 - viewW / ppm;
     const viewR = camX + 3 + viewW / ppm;
     for (let pi = 0; pi < meta.paths.length; pi++) {
-      const path = meta.paths[pi];
+      const path = pathPts(meta.paths[pi]);
+      const surface = pathSurface(meta.paths[pi]);
       if (path.length < 2) continue;
+      if (surface === "ice" || surface === "wet") continue;
       let acc = 0;
       for (let i = 0; i < path.length - 1; i++) {
         const a = path[i], b = path[i + 1];
@@ -3484,6 +3781,50 @@
         }
       }
     }
+  }
+  function drawNightOverlay() {
+    if (!level || !level.night || !car) return;
+    const p = car.chassis.getPosition();
+    const ang = car.chassis.getAngle();
+    const cx = wx(p.x), cy = wy(p.y);
+    ctx.save();
+    ctx.fillStyle = "rgba(6,10,22,0.58)";
+    ctx.fillRect(-40, -40, viewW + 80, viewH + 80);
+    ctx.globalCompositeOperation = "destination-out";
+    const beam = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(viewW, viewH) * 0.55);
+    beam.addColorStop(0, "rgba(0,0,0,0.92)");
+    beam.addColorStop(0.35, "rgba(0,0,0,0.45)");
+    beam.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(viewW, viewH) * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    // 車頭燈錐
+    const dir = car.chassis.getLinearVelocity().x < -0.6 ? Math.PI + ang : ang;
+    ctx.translate(cx, cy);
+    ctx.rotate(-dir);
+    const cone = ctx.createLinearGradient(0, 0, 280, 0);
+    cone.addColorStop(0, "rgba(0,0,0,0.55)");
+    cone.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(300, -78);
+    ctx.lineTo(300, 78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // 暖色頭燈光暈（在暗幕之後加回一層）
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 90);
+    glow.addColorStop(0, "rgba(255,230,170,0.18)");
+    glow.addColorStop(1, "rgba(255,200,80,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   function drawForeground() {
     if (fxIsLow()) return;
@@ -3518,6 +3859,7 @@
     for (let b = world.getBodyList(); b; b = b.getNext()) drawBody(b);
     drawVehicle();
     drawForeground();
+    drawNightOverlay();
     drawSpeedLines();
     ctx.restore();
     drawVignette();
@@ -3977,7 +4319,7 @@
     botMode = true;
     botStyle = opts.driver || "skilled";
     st = "play";
-    const limit = opts.limit || 90;
+    const limit = opts.limit || 120;
     const maxSteps = Math.ceil(limit / CFG.TICK);
     let ok = false, reason = "逾時", time = 0;
     for (let i = 0; i < maxSteps; i++) {

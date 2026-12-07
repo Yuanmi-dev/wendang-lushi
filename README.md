@@ -12,7 +12,9 @@
 
 觸控用畫面上的「油門」「煞車」兩顆按鈕：點下去先是輕踩（約四分之一力），按住約 0.6 秒加到滿力，放開約 0.1 秒收掉；按住時上下滑可直接調力度。電腦可用方向鍵或 W／S、A／D，空白鍵也可煞車，同樣會逐漸加力。煞車會把車輪剎住（可停在坡上）。完全停穩後再按一次，或停住後按住約 0.6 秒，才會倒車；倒車時煞車鍵上方會顯示「倒車」。鬆開所有按鍵時有輕微的引擎煞車，但陡坡仍可能緩緩滑下。開始與重開前有 3 秒倒數。
 
-過關依時間給 1～3 顆星；若該關有陶罐，陶罐掉落會少一顆星，零件脫落也會少一顆星。進度存在瀏覽器 `localStorage`（鍵名 `wendangLushi.v1`）。右上可開關聲音，狀態存在同一存檔的 `muted` 欄位；預設音量較低。
+過關依時間給 1～3 顆星；若該關有陶罐，陶罐掉落或摔破會立刻失敗。零件脫落會少一顆星。進度存在瀏覽器 `localStorage`（鍵名 `wendangLushi.v1`）。右上可開關聲音，狀態存在同一存檔的 `muted` 欄位；預設音量較低。
+
+目前 18 關。第 1 關已放慢成教學跑道，新玩家比較不容易一開始就翻車，但油門踩到底仍會衝出跑道。第 13～18 關加入結冰／濕滑低摩擦、定時閘門、活動棧橋、碼頭卸貨、夜間與側風。失敗方式不再只是「過旗門後的懸崖」：全速衝關可能掉進棧橋缺口、衝出碼頭、在冰面上彈飛，或沒停穩卸貨。
 
 ## 架構
 
@@ -22,7 +24,7 @@
 - `assets/audio/`：引擎迴圈、煞車、撞擊、落地、過關與點擊音效，以及一軌配樂迴圈（mp3／ogg）。
 - `vendor/planck.min.js`：本機打包的 [planck.js](https://github.com/shakiba/planck.js) 1.5.1（MIT，Box2D 的 JS 移植）。授權見 `vendor/planck.LICENSE.txt`。
 
-固定 60 Hz 模擬（`World.step`，速度迭代 8、位置迭代 3）。重力 9.81 m/s²。車輛有車體、可焊斷的車頂、前後輪的 WheelJoint（扭力、懸吊彈簧與阻尼、地面摩擦）；貨物以 WeldJoint 固定。關卡以手刻路段組合：平地、坡、跳台、蹺板、木橋、脆弱棧道、餘弦凹槽與圓丘。畫面含車體精靈與視差背景，並有泥土紋理、草邊、影子高光、粒子與暗角；幀率不足時會自動降低特效。音效用 Web Audio API，第一次點擊後解鎖，廣告期間會暫時靜音。
+固定 60 Hz 模擬（`World.step`，速度迭代 8、位置迭代 3）。重力 9.81 m/s²。車輛有車體、可焊斷的車頂、前後輪的 WheelJoint（扭力、懸吊彈簧與阻尼、地面摩擦）；陶罐在部分關卡是可掉落的獨立剛體。關卡以手刻路段組合：平地、坡、跳台、蹺板、木橋、脆弱棧道、餘弦凹槽與圓丘。畫面含車體精靈與視差背景，並有泥土紋理、草邊、影子高光、粒子與暗角；幀率不足時會自動降低特效。音效用 Web Audio API，第一次點擊後解鎖，廣告期間會暫時靜音。
 
 廣告採 Google Ad Placement API 預埋 `adBreak`／`adConfig`，寫法與白雞跳跳 v0.2 相同。尚無 publisher id；預設 `CFG.ADS_ENABLED` 為關閉。沒有廣告、被擋或回呼失敗時，遊戲會照常進行。
 
@@ -55,7 +57,7 @@
 | `level` | 進入頁面後直接開指定關卡編號 |
 | `bot` | `1` 時用內建路點控制器自動開 |
 
-檢查可用瀏覽器主控台：`__WENDANG__.beatAll()`、`__WENDANG__.beatLevel(id)`、`__WENDANG__.traceLevel(id, seconds)`、`__WENDANG__.inputLatency()`、`__WENDANG__.adsState()`。
+檢查可用瀏覽器主控台：`__WENDANG__.beatAll()`、`__WENDANG__.beatLevel(id)`、`__WENDANG__.challengeAll({ driver: "skilled" | "full" | "neverBrake" | "tap" })`、`__WENDANG__.traceLevel(id, seconds)`、`__WENDANG__.inputLatency()`、`__WENDANG__.adsState()`。熟練 bot 應 18／18 過關且皆為 3 星；full、neverBrake、tap 應全部失敗。
 
 ## 部署
 
