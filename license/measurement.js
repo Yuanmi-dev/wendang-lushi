@@ -15,11 +15,12 @@ function measurementTask(box,m,finish){
   }
   if(m.mode==='dash'){
     const instruments=[['RPM ×1,000',1],['TRIP A',53.4],['ODO',87053]],units=['轉／分','公里'];
-    let current=1;const field=node('input'),wrap=node('label','抄表數值');field.type='number';wrap.append(field);bench.append(wrap);
-    const show=()=>{title.textContent=stage?'交車紀錄・總里程':'引擎工單・每分鐘轉速';panel.textContent=instruments[current].join('　');target.textContent='紀錄單位　'+units[stage];};
+    let current=1;const entry=numericEntry('抄表數值',units[0]),field=entry.input;bench.append(entry.group);
+    const show=()=>{title.textContent=stage?'交車紀錄・總里程':'引擎工單・每分鐘轉速';panel.textContent=instruments[current].join('　');entry.suffix.textContent=units[stage];};
     act('切換儀表',()=>{current=(current+1)%3;show();});
     act('保存抄表紀錄',()=>{
-      if(current!==(stage?2:0)||Number(field.value)!==(stage?87053:1000)){tip('先選對儀表，核對顯示倍率與工單單位。');return;}
+      if(current!==(stage?2:0)){tip('先切換至工單指定的儀表。');return;}
+      if(entry.value()!==(stage?87053:1000)){entry.mark(field.value?'核對儀表讀值與倍率。':'請填寫讀值。');field.focus();return;}entry.mark('');
       if(stage++){finish();return;}field.value='';show();
     });show();
   }else if(m.mode==='sweep'){

@@ -80,9 +80,9 @@ function railRescueTask(box,m,finish){
     notice.textContent='平交道 A17　｜　'+(notified?'行控已收到警示':'尚未通報')+'　｜　'+(near?'列車接近':'列車尚遠');
   }
   if(m.phone){
-    const number=node('input'),label=node('label','模擬電話號碼 ');number.type='tel';number.inputMode='numeric';label.append(number);controls.append(label);
+    const phone=numericEntry('模擬電話號碼','','tel');phone.input.type='tel';controls.append(phone.group);
     controls.append(button('模擬撥號',()=>{
-      notified=number.value.trim()==='1933';state();coachTip(hint,notified?'行控中心已接通。請回報現場位置與障礙。':'未接通鐵路緊急通報專線。請確認號碼。');
+      notified=phone.digits()==='1933';phone.mark(notified?'':'請核對鐵路緊急通報號碼。');if(!notified)phone.input.focus();state();coachTip(hint,notified?'行控中心已接通。請回報現場位置與障礙。':'未接通鐵路緊急通報專線。請確認號碼。');
     }),button('回報 A17 軌道有故障車',()=>{if(notified)finish();else coachTip(hint,'先接通鐵路緊急通報專線。');}));
   }else{
     const alarm=button('緊急按鈕',()=>{notified=true;state();coachTip(hint,'行控已收到警示。現場回報列車仍遠，可嘗試移車，隨時注意來車。');});

@@ -17,7 +17,8 @@ box.append(node('p','每回 10 題，按原題順序練習。標誌題附圖，�
  const row=node('div',undefined,'row');box.append(row);
  row.append(button('從第 '+(progress.cursor+1)+' 題繼續',()=>startBank(progress.cursor)),button('危險感知 10 題',()=>startBank(1090)));
  if(progress.wrong.length)row.append(button('重練錯題（'+progress.wrong.length+'）',()=>quiz(progress.wrong.slice(0,10).map(i=>bank[i-1]),false)));
- const label=node('label','指定題號　');const input=node('input');input.type='number';input.min=1;input.max=1100;input.value=progress.cursor+1;label.append(input);box.append(label,button('開始',()=>{if(input.reportValidity()&&input.value)startBank(Number(input.value)-1);}));
+ const lookup=numericEntry('指定題號','題');lookup.input.value=progress.cursor+1;
+ box.append(lookup.group,button('開始',()=>{const id=lookup.value();if(id>=1&&id<=bank.length)startBank(id-1);else{lookup.mark('請填寫 1 到 '+bank.length+' 的整數。');lookup.input.focus();}}));
  for(const [key,title] of [['yard','場地駕駛'],['road','道路駕駛']]){
    const section=node('article');section.append(node('h2',title),node('p',key==='yard'?'從起駛檢查到坡道與停車，含俯視倒車入庫、平行停車及 S 彎練習。':'從交岔路口到臨停與變換車道，練習辨識風險、停讓和選擇操作。'),button('從第一站開始',()=>practical(key)));
    const next=lessons[key].findIndex((_,i)=>!progress.practicalDone?.[key]?.includes(i));

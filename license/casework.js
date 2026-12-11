@@ -186,16 +186,17 @@ function caseworkTask(box,m,finish){
     equipment:['車輛配備',['一般點火開關','酒精鎖']],duration:['限制期間','個月']};
   const lock=m.type==='interlock';
   const targets=lock?{equipment:'酒精鎖',duration:12}:m.targets;
-  const inputs={};
+  const inputs={},entries={};
   for(const key of Object.keys(targets)){
     const [name,unit]=fields[key],label=node('label',name);
     let control;
     if(Array.isArray(unit)){
       control=node('select');control.append(new Option('尚未處理',''),...unit.map(v=>new Option(v,v)));
     }else{
-      control=node('input');control.type='number';control.min=0;control.step=key==='threshold'?'0.01':key==='trainingDays'?'0.5':'1';control.inputMode=control.step==='1'?'numeric':'decimal';
+      const entry=numericEntry(name,unit,['threshold','trainingDays'].includes(key)?'decimal':'numeric');
+      entries[key]=entry;inputs[key]=entry.input;scene.append(entry.group);continue;
     }
-    inputs[key]=control;label.append(control);if(typeof unit==='string')label.append(unit);
+    inputs[key]=control;label.append(control);
     scene.append(label);
   }
   let measured=false;
@@ -210,8 +211,9 @@ function caseworkTask(box,m,finish){
   actions.append(button(lock?'發動車輛':'核發案件文件',()=>{
     for(const [key,wanted] of Object.entries(targets)){
       const value=inputs[key].value;
-      if(value!==''&&(typeof wanted==='number'?Number(value):value)===wanted)continue;
+      if(value!==''&&(entries[key]?entries[key].value():value)===wanted)continue;
       hint(fields[key][0]+'尚未辦妥。'+(value===''?'請完成這一欄。':'本案應登錄「'+wanted+(typeof fields[key][1]==='string'?fields[key][1]:'')+'」。'));
+      entries[key]?.mark(value.trim()?'請核對'+fields[key][0]+'。':'請填寫'+fields[key][0]+'。');
       inputs[key].focus();return;
     }
     if(lock&&!measured){hint('點火仍鎖定。駕駛本人先做啟動前檢測。');return;}
