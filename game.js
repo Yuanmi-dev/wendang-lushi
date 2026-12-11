@@ -296,6 +296,17 @@
     const playing = st === "play" && !!car && !adsPaused && !botMode;
     const gas = playing && car ? (car.gas || 0) : 0;
     updateEngine(gas, playing);
+    if (playing && car.cargo.length && !cargoLost) {
+      const pot = car.cargo[0];
+      if (pot.body && !pot.broken) {
+        const v = pot.body.getLinearVelocity(), base = car.chassis.getLinearVelocityFromWorldPoint(pot.body.getPosition());
+        const tilt = car.chassis.getAngle();
+        const sliding = Math.abs((v.x-base.x)*Math.cos(tilt)+(v.y-base.y)*Math.sin(tilt));
+        if (sliding > .5 && tRun - audio.lastJarAt > 1) {
+          playSfx("land", {vol:.25}); audio.lastJarAt = tRun;
+        }
+      }
+    }
   }
   function tickImpactAudio() {
     if (st !== "play" || !car) return;
@@ -3655,6 +3666,10 @@
   function drawFlag() {
     if (!meta) return;
     const g = meta.goal;
+    if (level.id === 1) {
+      ctx.fillStyle = "#e9b74e";
+      for (let i = 1; i <= 8; i++) ctx.fillRect(wx(g.x-i),wy(g.y)-3,ppm*.55,4);
+    }
     const x = wx(g.x + 0.3), y0 = wy(g.y), y1 = wy(g.y + 2.6);
     ctx.fillStyle = g.dock ? "rgba(196, 132, 40, 0.22)" : "rgba(31,122,111,0.18)";
     ctx.fillRect(wx(g.x), wy(g.y + g.h), g.w * ppm, g.h * ppm);
@@ -3911,6 +3926,10 @@
   function renderMenu() {
     el.levelList.innerHTML = "";
     LEVELS.forEach(function (L) {
+      if (L.id === 1 || L.id === 4) {
+        const title = document.createElement("h2"); title.style.gridColumn = "1 / -1";
+        title.textContent = L.id === 1 ? "操作教學" : "自由挑戰"; el.levelList.append(title);
+      }
       const btn = document.createElement("button");
       const locked = L.id > store.unlocked && !DEBUG && !AUTO_BOT;
       if (locked) btn.classList.add("locked");
@@ -3962,6 +3981,7 @@
     audio.wasAir = false;
     audio.lastSkidAt = 0;
     audio.lastLandAt = 0;
+    audio.lastJarAt = -1;
     syncPauseBtn();
   }
 
@@ -4009,6 +4029,7 @@
     }
     el.resultBody.innerHTML = lines.join("<br>");
     const hasNext = r.ok && level.id < LEVELS.length;
+    el.btnNext.textContent = level.id === 3 ? "進入考照練習場" : "下一關";
     el.btnNext.style.display = hasNext ? "" : "none";
     el.hudSub.textContent = r.ok ? ("完成　" + r.time.toFixed(2) + " 秒") : r.reason;
     syncPauseBtn();
@@ -4056,6 +4077,7 @@
   }
 
   function goNextOrMenu() {
+    if (level && level.id === 3) { location.href = "license/index.html"; return; }
     const nxt = level && level.id < LEVELS.length ? level.id + 1 : null;
     function go() {
       resumeAfterAd();
@@ -4116,6 +4138,16 @@
           n++;
         }
         if (n >= 5) acc = 0;
+        if (st === "play" && level.id <= 3 && car && meta.goal) {
+          const x = car.chassis.getPosition().x;
+          const distance = meta.goal.x - x;
+          let tip;
+          if (distance < 9) tip = "旗門到了　放開油門，輕踩煞車停穩";
+          else if (level.id === 1) tip = x < 10 ? "點一下右踏板起步，再按住逐漸加速" : "試著鬆開油門，觀察車子滑行";
+          else if (level.id === 2) tip = x < 18 ? "上坡時慢慢加深油門" : "下坡前收油，讓輪胎貼著地面";
+          else tip = x < 17 ? "接近缺口　提早給油" : "飛過缺口後收油，等兩輪落地";
+          if (el.hint.textContent !== tip) el.hint.textContent = tip;
+        }
         if (st === "play") el.hudSub.textContent = tRun.toFixed(2) + " 秒"
           + (level.cargo ? (cargoLost ? "　陶罐已掉" : "　陶罐還在") : "")
           + (brokenCount ? "　零件 " + brokenCount : "");
@@ -4271,13 +4303,13 @@
   window.addEventListener("keydown", function (ev) {
     if (ev.target && ev.target.closest && ev.target.closest("button, input, #adFake")) return;
     if (ev.repeat) return;
-    if (ev.code === "ArrowRight" || ev.code === "KeyD" || ev.code === "ArrowUp" || ev.code === "KeyW") { ev.preventDefault(); setGas(true); }
-    if (ev.code === "ArrowLeft" || ev.code === "KeyA" || ev.code === "ArrowDown" || ev.code === "KeyS" || ev.code === "Space") { ev.preventDefault(); setBrake(true); }
+    if (ev.code === "ArrowRight" || ev.code === "ArrowUp" || ev.code === "KeyW") { ev.preventDefault(); setGas(true); }
+    if (ev.code === "ArrowLeft" || ev.code === "ArrowDown" || ev.code === "KeyS" || ev.code === "Space") { ev.preventDefault(); setBrake(true); }
     if (ev.code === "Escape") { ev.preventDefault(); if (st === "play") showPause(); }
   });
   window.addEventListener("keyup", function (ev) {
-    if (ev.code === "ArrowRight" || ev.code === "KeyD" || ev.code === "ArrowUp" || ev.code === "KeyW") setGas(false);
-    if (ev.code === "ArrowLeft" || ev.code === "KeyA" || ev.code === "ArrowDown" || ev.code === "KeyS" || ev.code === "Space") setBrake(false);
+    if (ev.code === "ArrowRight" || ev.code === "ArrowUp" || ev.code === "KeyW") setGas(false);
+    if (ev.code === "ArrowLeft" || ev.code === "ArrowDown" || ev.code === "KeyS" || ev.code === "Space") setBrake(false);
   });
   window.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
   window.addEventListener("blur", function () { setGas(false); setBrake(false); });
