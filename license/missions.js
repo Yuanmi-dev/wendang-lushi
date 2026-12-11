@@ -181,17 +181,42 @@ function markerTask(box,m,finish){
     }
     if(!m.ids.includes(888)){finish();return;}
     input.disabled=true;canvas.onpointermove=canvas.onpointerdown=null;
-    const report=node('div',undefined,'warning-report');
-    const direction=node('select'),km=node('input');km.type='number';km.min=0;km.max=999;km.step=.1;km.inputMode='decimal';km.placeholder='km';
-    for(const text of ['選方向','北向','南向'])direction.append(node('option',text));
-    for(const [name,field] of [['方向',direction],['里程',km]]){const label=node('label',name+' ');label.append(field);report.append(label);}
-    box.insertBefore(report,confirm);confirm.textContent='送出模擬通報';
-    confirm.onclick=()=>{
-      if(direction.value!=='南向'||km.value===''||Number(km.value)!==32.4){
-        coachTip(status,'通報位置與現場不符。讀取配置圖左上角的方向和公里數。');return;
+    const form=node('form',undefined,'warning-report');form.id='incident-location';form.noValidate=true;
+    const direction=node('fieldset'),choices=node('div',undefined,'report-directions');
+    direction.append(node('legend','行車方向'),choices);
+    const kmLabel=node('label','所在里程'),entry=node('span',undefined,'report-km'),km=node('input');
+    km.type='text';km.inputMode='decimal';km.enterKeyHint='done';km.placeholder='0.0';km.autocomplete='off';
+    km.id='report-mileage';kmLabel.htmlFor=km.id;
+    const unit=node('span','km');unit.setAttribute('aria-hidden','true');entry.append(km,unit);
+    const mileage=node('div');mileage.append(kmLabel,entry);
+    function feedback(parent,id){
+      const note=node('small',undefined,'report-error');note.id=id;note.hidden=true;parent.append(note);return note;
+    }
+    const directionError=feedback(direction,'direction-error'),kmError=feedback(mileage,'mileage-error');
+    const radios=['北向','南向'].map(text=>{
+      const label=node('label'),radio=node('input');radio.type='radio';radio.name='travel-direction';radio.value=text;
+      label.append(radio,node('span',text));choices.append(label);return radio;
+    });
+    function mark(fields,note,message){
+      note.textContent=message;note.hidden=!message;
+      for(const field of fields){
+        if(message){field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',note.id);}
+        else{field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');}
       }
+    }
+    choices.onchange=()=>mark(radios,directionError,'');km.oninput=()=>mark([km],kmError,'');
+    form.append(direction,mileage);box.insertBefore(form,confirm);
+    confirm.textContent='送出模擬通報';confirm.onclick=null;confirm.type='submit';confirm.setAttribute('form',form.id);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const selected=radios.find(r=>r.checked),value=km.value.normalize('NFKC').trim().replace(',','.');
+      const dirMessage=!selected?'請選行車方向。':selected.value!=='南向'?'再看圖上的行車方向。':'';
+      const kmMessage=!value?'請填入公里數。':!/^\d+(?:\.\d+)?$/.test(value)?'請輸入數字，可含小數點。':Number(value)!==32.4?'請核對圖上的公里數。':'';
+      mark(radios,directionError,dirMessage);mark([km],kmError,kmMessage);
+      if(dirMessage||kmMessage){(dirMessage?(selected||radios[0]):km).focus();return;}
       finish();
-    };coachTip(status,'警戒位置正確。人員在安全處，請讀取圖上的方向與里程，通報故障車占用車道。');
+    };
+    coachTip(status,'警戒已部署。讀取圖左上角的行車方向與里程，從安全處通報。');
   });confirm.className='marker-confirm';
   box.append(position,input,confirm,status);input.oninput=update;
   coachTip(status,m.tip+'　點選配置圖或用滑桿量距。');update();

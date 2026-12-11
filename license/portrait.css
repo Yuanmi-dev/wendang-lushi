@@ -207,6 +207,22 @@ article.works-drive>.sign-rack img{height:39px;width:48px}
   article:has(.steering-canvas) section button.reset-drive{grid-column:1;grid-row:1;justify-self:end;align-self:center;z-index:1}
 }
 
-.warning-report{display:flex;gap:8px;justify-content:center;order:5;grid-column:2}
-.warning-report input,.warning-report select{max-width:6em;font:inherit}
-.warning-course:has(.warning-report) input[type=range]{display:none}
+/* Keep the road reference visible while the driver fills in both fields. */
+.warning-report{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;order:5;grid-column:2;margin:8px 12px 12px;padding:12px;border:1px solid #c7d6c8;border-radius:12px;background:#f2f5e9}
+.warning-report fieldset{min-width:0;border:0;margin:0;padding:0}
+.warning-report legend,.warning-report label[for]{display:block;padding:0;margin:0 0 5px;font-weight:700;font-size:14px;color:#264e45}
+.report-directions{display:flex;gap:4px}
+.report-directions label{flex:1;position:relative;margin:0}
+.report-directions input{position:absolute;opacity:0;width:1px;height:1px}
+.report-directions span,.report-km{display:flex;align-items:center;justify-content:center;height:44px;box-sizing:border-box;border:1.5px solid #7e9789;border-radius:8px;background:#fffdf6;color:#23483f;font-size:16px}
+.report-directions span{cursor:pointer;font-weight:650}
+.report-directions input:checked+span{background:#24584d;color:white;border-color:#24584d}
+.report-directions input:focus-visible+span,.report-km:focus-within{outline:3px solid #b77719;outline-offset:2px}
+.report-km{gap:4px;padding:0 9px}
+.warning-report .report-km input{width:100%;min-width:0;max-width:none;margin:0;padding:0;border:0;background:transparent;color:#193d36;font:600 18px system-ui;outline:0;font-variant-numeric:tabular-nums}
+.report-km>span{color:#536d60;font-size:14px}
+.warning-report .report-error:not([hidden]){display:block;margin-top:4px;color:#8c3425;font-size:13px;line-height:1.3}
+.report-directions:has([aria-invalid=true]) span,.report-km:has([aria-invalid=true]){border-color:#ab4834}
+.warning-course:has(.warning-report) input[type=range],.warning-course:has(.warning-report) .distance{display:none}
+@media (orientation:landscape) and (max-height:650px){.warning-course .warning-report{margin:0;gap:7px;padding:8px}}
+@media (orientation:portrait) and (max-height:560px){article.warning-course:has(.warning-report){overflow-y:auto}article.warning-course:has(.warning-report) canvas{flex:1 0 88px}}
