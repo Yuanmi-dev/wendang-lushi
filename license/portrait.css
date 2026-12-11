@@ -234,3 +234,8 @@ fieldset.entry-field{min-width:0;border:0;margin:0;padding:0}
 .row>fieldset.entry-field{flex:1 0 100%}
 .entry-field .report-directions span{min-height:44px;height:auto;text-align:center;padding:5px 8px}
 .entry-field .report-directions input{padding:0}
+
+article>button+button{margin-left:8px}
+.reset-drive+button,button+.reset-drive{margin-left:8px}
+.row button.cta{font-size:18px;font-weight:700;padding:13px 22px;box-shadow:0 3px 0 #163f36;text-align:center}
+.row button.quiet-btn{background:transparent;color:#215f55;border-color:transparent;text-decoration:underline}

@@ -3915,6 +3915,7 @@
   function setSheet(name) {
     el.menu.classList.toggle("on", name === "menu");
     el.pause.classList.toggle("on", name === "pause");
+    document.getElementById("sheetBrief").classList.toggle("on", name === "brief");
     el.result.classList.toggle("on", name === "result");
   }
 
@@ -3988,48 +3989,52 @@
 
   function renderMenu() { hubHome(); }
 
+  function goalText(L) {
+    return isDockLevel(L) ? "目標：把陶罐停進卸貨月台，停穩。" : "目標：把車停進旗門區，停穩。";
+  }
   function hubHome() {
     hubReset();
     const all = TUTORIAL_IDS.concat(FREE_IDS);
     const next = nextStation(all);
-    const started = all.some(isDone);
-    const intro = hubCard("上路練踏板");
-    intro.append(mk("p", "自己控制油門和煞車，把車穩穩停進旗門。完成任務後，再對照考照原題。"));
+    const done = all.filter(isDone).length;
+    const started = done > 0;
+    const hero = hubCard(started ? "歡迎回來" : "怎麼玩");
+    if (started) {
+      hero.append(mk("p", "已完成 " + done + " / " + all.length + " 站。" + (next ? "下一站：" + levelById(next).name + "。" : "全部站點都完成了。")));
+    }
+    const steps = mk("ol", null, "steps");
+    ["按住右邊「油門」往前開。", "快到旗門前放開油門，再按左邊「煞車」。", "把車停進旗門區就過關，再對照考照原題。"].forEach(function (t) { steps.append(mk("li", t)); });
+    hero.append(steps);
     const launch = mk("div", null, "row");
-    launch.append(
-      mkBtn(started && next ? "接續練車" : "出發練車", function () { startLevel(next || 1); }),
-      mkBtn("選擇關卡", levelPicker)
-    );
-    intro.append(launch);
+    if (next) {
+      launch.append(mkBtn(started ? "接續第 " + all.indexOf(next) + 1 + " 站" : "開始第一站", function () { startLevel(next); }, "cta"));
+      if (started) launch.lastChild.textContent = "接續第 " + (all.indexOf(next) + 1) + " 站：" + levelById(next).name;
+    } else {
+      const b = mk("a", "進入考照練習場", "btnLink cta");
+      b.href = "license/index.html";
+      launch.append(b);
+    }
+    hero.append(launch);
+    const more = mk("p", null, "quiet");
+    more.append(mkBtn("選擇關卡", levelPicker, "link"));
+    const lic = mk("a", "考照練習場（筆試・場考・道路）");
+    lic.href = "license/index.html";
+    more.append(lic);
+    hero.append(more);
 
-    [["操作教學", TUTORIAL_IDS, "從起步、緩坡到小缺口，先學會給油、收油和停穩。"],
-     ["自由挑戰", FREE_IDS, "蹺板、窄橋、陶罐、結冰路和夜路，練習依路況控制車速。"]].forEach(function (g) {
+    const d = hubCard("進度與評分");
+    d.className = "quiet-card";
+    d.firstChild.className = "small-h";
+    [["操作教學", TUTORIAL_IDS], ["自由挑戰", FREE_IDS]].forEach(function (g) {
       const ids = g[1];
-      const box = hubCard(g[0]);
-      box.append(mk("p", g[2]));
-      const open = isUnlocked(ids[0]);
-      const first = mkBtn("從第一站開始", function () { startLevel(ids[0]); });
-      first.disabled = !open;
-      box.append(first);
-      const nx = nextStation(ids);
-      const idx = nx ? ids.indexOf(nx) : -1;
-      if (idx > 0) box.append(mkBtn("接續第 " + (idx + 1) + " 站", function () { startLevel(nx); }));
-      const done = ids.filter(isDone).length;
-      const stars = ids.reduce(function (n, id) { return n + (store.stars[id] || 0); }, 0);
-      if (!open) box.append(mk("small", "　完成操作教學第 3 站後開放。"));
-      else box.append(mk("small", "　已操作完成 " + done + " / " + ids.length + (done ? "　星等 " + stars + " / " + ids.length * 3 : "")));
-      box.append(mk("p"), mkBtn("查看各站評分項目", function () { rubricView(g[0], ids); }));
+      const row = mk("p");
+      const n = ids.filter(isDone).length;
+      const stars = ids.reduce(function (t, id) { return t + (store.stars[id] || 0); }, 0);
+      row.append(mk("strong", g[0]), mk("span", "　已完成 " + n + " / " + ids.length + (n ? "　星等 " + stars + " / " + ids.length * 3 : "") + (isUnlocked(ids[0]) ? "" : "（完成操作教學後開放）") + "　"));
+      row.append(mkBtn("評分項目", function () { rubricView(g[0], ids); }, "link"));
+      d.append(row);
     });
-
-    const lic = hubCard("小客車考照練習場");
-    lic.append(mk("p", "筆試原題每回 10 題，可查題號、重練錯題、看危險感知影片；場地駕駛和道路駕駛也能一站一站練。"));
-    const a = mk("a", "進入考照練習場", "btnLink");
-    a.href = "license/index.html";
-    lic.append(a);
-
-    const help = hubCard("操作方式");
-    help.append(mk("p", "點踏板是輕踩，按住約 0.6 秒會逐漸踩滿，按住時上下滑可調力道。鍵盤用 W 加油、S 煞車，空白鍵也能煞車。完全停穩後再按煞車可倒車。"));
-    help.append(mk("small", "星等依完成時間與車況計算，只記錄遊戲中的操作，不代表實際考驗結果。"));
+    d.append(mk("small", "點踏板是輕踩，按住約 0.6 秒逐漸踩滿，按住時上下滑可調力道。電腦可用 W 加油、S 或空白鍵煞車；完全停穩後再按煞車可倒車。星等只記錄遊戲中的操作，不代表實際考驗結果。"));
   }
 
   function levelPicker() {
@@ -4150,8 +4155,27 @@
     syncPauseBtn();
   }
 
+  const INTRO_KEY = "wendangLushi.intro";
+  function introSeen() { try { return localStorage.getItem(INTRO_KEY) === "1"; } catch (e) { return true; } }
+  function markIntro() { try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) {} }
+  function showBrief(id, opts) {
+    st = "menu";
+    setSheet("brief");
+    el.hud.hidden = true;
+    el.controls.classList.remove("on");
+    el.hint.classList.remove("on");
+    el.count.classList.remove("on");
+    syncPauseBtn();
+    document.getElementById("briefGoal").textContent = goalText(levelById(id));
+    document.getElementById("briefStart").onclick = function () {
+      markIntro();
+      startLevel(id, Object.assign({}, opts, { briefed: true }));
+    };
+    document.getElementById("briefBack").onclick = function () { showMenu(); };
+  }
   function startLevel(id, opts) {
     opts = opts || {};
+    if (id === 1 && !opts.briefed && !opts.bot && !AUTO_BOT && !DEBUG && !introSeen()) { showBrief(id, opts); return; }
     setupLevel(id, opts);
     st = "countdown";
     countN = CFG.COUNTDOWN_S;
@@ -4162,7 +4186,7 @@
     el.hudTitle.append(mk("span", stationLabel(level.id), "st"));
     el.hudSub.textContent = "準備";
     el.controls.classList.add("on");
-    el.hint.textContent = level.hint;
+    el.hint.textContent = goalText(level) + "放開油門就會滑行，按煞車減速。";
     el.hint.classList.add("on");
     el.count.classList.add("on");
     el.count.textContent = String(countN);
@@ -4183,6 +4207,7 @@
     st = "play";
     el.count.classList.remove("on");
     el.hudSub.textContent = "0.00 秒";
+    el.hint.textContent = level.hint;
     inputAt = 0; motorAt = 0;
   }
 
@@ -4227,11 +4252,18 @@
     body.append(checks);
     if (r.ok && note.ids && note.ids.length) body.append(originalQuestions(note.ids));
     const hasNext = r.ok && level.id < LEVELS.length;
-    el.btnNext.textContent = level.id === 3 ? "進入考照練習場" : "下一站";
+    el.btnNext.textContent = "下一站：" + (hasNext ? levelById(level.id + 1).name : "");
     el.btnNext.style.display = hasNext ? "" : "none";
     const alt = document.getElementById("btnAlt");
     alt.hidden = !(r.ok && level.id === 3);
-    document.getElementById("btnRetry").textContent = "再練一次";
+    alt.textContent = "進入考照練習場";
+    const retry = document.getElementById("btnRetry");
+    retry.textContent = r.ok ? "再練一次" : "再試一次";
+    const lastOk = r.ok && !hasNext;
+    retry.classList.toggle("ghost", r.ok || false);
+    document.getElementById("btnMenu").classList.toggle("ghost", !lastOk);
+    if (lastOk) { body.append(mk("p", "18 站全部完成。可以到考照練習場繼續練筆試與場考。")); alt.hidden = false; alt.classList.remove("ghost"); }
+    else alt.classList.add("ghost");
     el.hudSub.textContent = r.ok ? ("完成　" + r.time.toFixed(2) + " 秒") : r.reason;
     syncPauseBtn();
   }
@@ -4278,7 +4310,6 @@
   }
 
   function goNextOrMenu() {
-    if (level && level.id === 3) { location.href = "license/index.html"; return; }
     const nxt = level && level.id < LEVELS.length ? level.id + 1 : null;
     function go() {
       resumeAfterAd();
@@ -4538,7 +4569,7 @@
   document.getElementById("btnRetry").addEventListener("click", function () { startLevel(level.id); });
   document.getElementById("btnMenu").addEventListener("click", showMenu);
   document.getElementById("btnNext").addEventListener("click", goNextOrMenu);
-  document.getElementById("btnAlt").addEventListener("click", function () { startLevel(4); });
+  document.getElementById("btnAlt").addEventListener("click", function () { location.href = "license/index.html"; });
   document.getElementById("adContinueBtn").addEventListener("click", function (ev) {
     ev.preventDefault(); ev.stopPropagation(); clickContinueAd();
   });

@@ -217,7 +217,7 @@
   .hub header{background:var(--head);color:#fff;border-radius:18px;padding:20px 24px;border-bottom:5px solid var(--gold);}
   .hub header a{color:#ffe7ac;}
   .hub a{color:#215f55;}
-  .hub header{padding-right:96px;}
+  .hub header a:first-child{display:inline-block;padding-right:84px;}
   .hub header h1{font-size:clamp(24px,6vw,40px);margin:6px 0 2px;line-height:1.3;letter-spacing:.02em;}
   .hub header p{margin:0;color:#e4efe9;}
   .hub article{margin:14px 0;}
@@ -236,6 +236,42 @@
     #hud .info{padding-top:3px;padding-bottom:3px;}
     .pedal{min-height:64px;}
     #hintBar{bottom:calc(84px + env(safe-area-inset-bottom,0px));font-size:14px;}
+  }
+  #hud[hidden]{display:none;}
+  /* ---- 新手流程 ---- */
+  .row button.cta,.hub .btnLink.cta{font-size:18px;font-weight:700;padding:14px 22px;border-radius:13px;background:var(--primary);color:#fff;border-color:var(--primary);text-align:center;margin:0;box-shadow:0 3px 0 #163f36;}
+  .hub .btnLink.cta{display:inline-block;color:#fff;}
+  .row button.cta:hover{background:#2c6a5c;}
+  .hub ol.steps{margin:6px 0 4px;padding-left:1.4em;}
+  .hub ol.steps li{margin:4px 0;font-size:17px;}
+  .hub .quiet{margin:10px 0 0;font-size:15px;color:var(--muted);}
+  .hub .quiet a{margin-left:14px;}
+  .hub button.link,.card button.link{background:none;border:0;padding:0;margin:0;color:#215f55;text-decoration:underline;font-size:15px;cursor:pointer;}
+  .hub .quiet-card{background:transparent;border-style:dashed;}
+  .hub .quiet-card h2.small-h{font-size:17px;}
+  .hub .quiet-card p{margin:.3em 0;font-size:15px;}
+  .pedalLabel small{display:block;font-size:12px;font-weight:500;letter-spacing:.04em;opacity:.85;margin-top:1px;text-align:center;}
+  .pedalDemo{display:flex;gap:10px;margin:10px 0;}
+  .pedalDemo .pd{flex:1;border-radius:14px;padding:12px 8px;text-align:center;line-height:1.3;}
+  .pedalDemo .pd b{display:block;font-size:20px;}
+  .pedalDemo .pd span{font-size:13px;}
+  .pedalDemo .brake{background:#245647;color:#fff;}
+  .pedalDemo .gas{background:#f6c25e;color:#273e34;}
+  #count{align-items:flex-start;padding-top:26vh;}
+  @media (max-height:520px){
+    #sheetBrief .pedalDemo{display:none;}
+    #sheetBrief .card{padding:12px 16px;}
+    #sheetBrief .card h2{font-size:19px;margin:0 0 4px;}
+    #sheetBrief ul.checks{margin:4px 0;columns:2;column-gap:18px;font-size:14px;line-height:1.4;}
+    #sheetBrief ul.checks li{padding:2px 0 2px 1.2em;break-inside:avoid;}
+    #sheetBrief .row{margin:8px 0 0;}
+    #sheetBrief p.coach{padding:5px 10px 5px 38px;margin:4px 0;}
+    #sheetBrief .row button.cta{padding:9px 18px;font-size:16px;}
+  }
+  #resultBody .coach{margin-top:.2em;}
+  @media (max-height:500px) and (orientation:landscape){
+    #hintBar{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));}
+    #count{padding-top:14vh;font-size:64px;}
   }
 </style>
 </head>
@@ -270,13 +306,13 @@
   <button type="button" class="pedal" id="btnBrake">
     <span class="pedalFill" id="brakeFill"></span>
     <span class="pedalSegs" id="brakeSegs" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <span class="pedalLabel">煞車</span>
+    <span class="pedalLabel">煞車<small>減速・停車</small></span>
     <span id="revBadge">倒車</span>
   </button>
   <button type="button" class="pedal" id="btnGas">
     <span class="pedalFill" id="gasFill"></span>
     <span class="pedalSegs" id="gasSegs" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <span class="pedalLabel">油門</span>
+    <span class="pedalLabel">油門<small>加速</small></span>
   </button>
 </div>
 
@@ -285,6 +321,27 @@
     <header><a href="license/index.html">考照練習場 →</a><h1>穩當路試</h1><p>油門、收油、停車，一站一站練穩。</p></header>
     <section id="levelList"></section>
   </main>
+</div>
+
+<div class="sheet" id="sheetBrief">
+  <article class="card">
+    <h2>開車前，先看操作</h2>
+    <p class="coach" id="briefGoal"></p>
+    <div class="pedalDemo" aria-hidden="true">
+      <div class="pd brake"><b>煞車</b><span>減速、停車</span></div>
+      <div class="pd gas"><b>油門</b><span>按住加速</span></div>
+    </div>
+    <ul class="checks">
+      <li class="info">右邊「油門」：點一下是輕踩，按住會越踩越深。</li>
+      <li class="info">放開油門，車子會慢慢滑行。</li>
+      <li class="info">左邊「煞車」：快到旗門時再踩。</li>
+      <li class="info">電腦：W 油門、S 或空白鍵煞車。</li>
+    </ul>
+    <div class="row">
+      <button type="button" id="briefStart" class="cta">我知道了，開始</button>
+      <button type="button" id="briefBack" class="ghost">回首頁</button>
+    </div>
+  </article>
 </div>
 
 <div class="sheet" id="sheetPause">

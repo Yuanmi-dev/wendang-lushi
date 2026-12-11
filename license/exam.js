@@ -10,8 +10,8 @@ function card(title){app.replaceChildren();const box=node('article');box.append(
 const source='https://www.thb.gov.tw/News_Download.aspx?n=284&sms=12823';
 function home(){
  const intro=card('上路練筆試');
- intro.append(node('p','自己踩煞車、換車道、布置故障警戒。完成任務後，再對照原題。'));
- const launch=node('div',undefined,'row');const nextMission=missions.findIndex(m=>!progress.driven?.includes(missionKey(m)));launch.append(button(nextMission>0?'接續練車':'出發練車',()=>playMission(Math.max(0,nextMission))),button('選擇路況',missionMenu));intro.append(launch);
+ intro.append(node('p','三步驟：先出發練車，照畫面提示操作；完成後翻看官方原題；再練場地與道路駕駛。'));
+ const launch=node('div',undefined,'row');const nextMission=missions.findIndex(m=>!progress.driven?.includes(missionKey(m)));{const go=button(nextMission>0?'接續練車：第 '+(nextMission+1)+' 關':'出發練車（第一關）',()=>playMission(Math.max(0,nextMission)));go.classList.add('cta');const pick=button('選擇路況',missionMenu);pick.classList.add('quiet-btn');launch.append(go,pick);}intro.append(launch);
  const box=node('details');const bankCard=node('article');bankCard.append(box);app.append(bankCard);box.append(node('summary','原題複習・題號查詢與錯題'));
 box.append(node('p','每回 10 題，按原題順序練習。標誌題附圖，危險感知題可開啟官方影片。'));
  const row=node('div',undefined,'row');box.append(row);
