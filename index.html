@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#e8c9a0">
+<meta name="theme-color" content="#164b47">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="assets/car-body.webp">
 <link rel="preload" as="image" href="assets/car-wheel.webp">
@@ -118,32 +118,6 @@
     padding:6px 12px;font-size:13px;max-width:80%;text-align:center;pointer-events:none;
   }
   #hintBar.on{display:block;}
-  .sheet{
-    position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
-    padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));
-    background:rgba(43,36,28,.35);
-  }
-  .sheet.on{display:flex;}
-  .card{
-    background:#fbf6ee;border-radius:22px;padding:22px 20px 18px;width:min(420px,100%);
-    box-shadow:0 8px 28px rgba(0,0,0,.2);max-height:100%;overflow:auto;
-  }
-  .card h1{margin:0 0 4px;font-size:28px;letter-spacing:.04em;}
-  .card .tag{font-size:13px;color:#5a4e40;margin-bottom:14px;}
-  .card p{margin:0 0 12px;font-size:15px;line-height:1.55;}
-  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
-  .row button, .levels button{
-    border:0;border-radius:14px;padding:10px 14px;font-size:15px;background:#1f7a6f;color:#fff;
-  }
-  .row button.ghost, .levels button.locked{
-    background:#e7dfd2;color:#2b241c;
-  }
-  .levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
-  .levels button{text-align:left;background:#fff;color:#2b241c;box-shadow:0 1px 3px rgba(0,0,0,.08);
-    padding:10px 12px;min-height:58px;}
-  .levels button .n{font-weight:700;font-size:14px;}
-  .levels button .s{font-size:12px;color:#5a4e40;margin-top:2px;}
-  .stars{letter-spacing:1px;color:#c48a14;}
   #adContinueBtn{
     display:none;width:100%;margin-top:8px;border:0;border-radius:14px;padding:12px 14px;
     font-size:15px;font-weight:700;background:#2b241c;color:#fff;
@@ -159,6 +133,110 @@
   #count{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;
     font-size:84px;font-weight:800;color:#2b241c;text-shadow:0 2px 0 rgba(255,255,255,.6);pointer-events:none;}
   #count.on{display:flex;}
+
+  /* ---- 與考照練習場一致的外觀（見 docs/license-design-spec.md） ---- */
+  :root{
+    --ink:#203c36;--paper:#f2ead7;--cardBg:#fffdf5;--line:#c3c8b9;--head:#164b47;--bar:#174d46;
+    --gold:#deac50;--btn:#fff9e9;--btnLine:#597366;--primary:#23584c;--hover:#fbe6ad;--strip:#e0ead9;
+    --muted:#425d54;--ok:#32815d;--bad:#aa543f;
+  }
+  /* 駕駛畫面：頂部深綠標題條＋淺綠資訊條 */
+  #hud{padding:0;display:block;}
+  #hud .meta{max-width:none;border:0;border-radius:0;padding:0;background:none;box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;}
+  #hud .title{background:var(--bar);color:#fff;font-size:18px;font-weight:700;line-height:1.3;
+    padding:calc(9px + env(safe-area-inset-top,0px)) 170px 9px calc(16px + env(safe-area-inset-left,0px));
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #hud .info{background:rgba(224,234,217,.96);color:var(--ink);display:flex;flex-wrap:wrap;align-items:center;
+    gap:4px 16px;padding:5px 16px 5px calc(16px + env(safe-area-inset-left,0px));font-variant-numeric:tabular-nums;
+    border-bottom:1px solid rgba(32,60,54,.12);}
+  #hud .title .st{font-size:14px;font-weight:500;color:#cfe3da;margin-left:.8em;}
+  #hud .sub{font-size:15px;color:var(--ink);margin:0;font-weight:600;}
+  #hud .dmgHud{margin:0;min-width:150px;}
+  #hud .dmgRow,#hud .pedalHud{color:var(--muted);font-size:12px;}
+  #hud .pedalHud{margin:0;}
+  .pedalHud .ph.brake .phSegs i.on{background:#245647;}
+  .pedalHud .ph.gas .phSegs i.on{background:#cf8a19;}
+  .hudBtns{top:calc(6px + env(safe-area-inset-top,0px));z-index:12;}
+  #btnPause,#btnMute{font-size:15px;color:#193f38;background:var(--btn);border:1.5px solid var(--btnLine);
+    border-radius:11px;padding:6px 12px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;min-height:36px;}
+  #btnPause:active,#btnMute:active{filter:brightness(.88);}
+  /* 踏板：煞車深綠、油門金黃，與練習場一致 */
+  #btnBrake{background:#245647;}
+  #btnGas{background:#f6c25e;color:#273e34;}
+  #btnBrake .pedalFill{background:rgba(255,255,255,.18);}
+  #btnGas .pedalFill{background:rgba(207,138,25,.35);}
+  #btnGas .pedalSegs i{background:rgba(39,62,52,.16);box-shadow:inset 0 0 0 1px rgba(39,62,52,.18);}
+  #btnGas .pedalSegs i.on{background:#273e34;}
+  .pedal{border-radius:14px;min-height:76px;letter-spacing:.06em;}
+  /* 教練提示 */
+  #hintBar{box-sizing:border-box;background:#fff0cb;color:#573119;border:2px solid #99502c;border-radius:14px;box-shadow:0 3px 0 #d4b88a;
+    padding:8px 12px 8px 40px;font-size:15px;line-height:1.4;text-align:left;max-width:min(560px,calc(100% - 24px));width:max-content;
+    bottom:calc(100px + env(safe-area-inset-bottom,0px));font-weight:650;}
+  #hintBar::before{content:"📣";position:absolute;left:11px;top:7px;font-size:19px;}
+  #count{color:var(--bar);text-shadow:0 2px 0 rgba(255,255,255,.75);}
+  /* 覆蓋視窗（暫停、完成）：練習場卡片 */
+  .sheet{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
+    padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));
+    background:rgba(22,75,71,.42);touch-action:pan-y;}
+  .sheet.on{display:flex;}
+  .card,.hub article{background:var(--cardBg);color:var(--ink);border:1px solid var(--line);border-radius:15px;
+    padding:clamp(15px,3vw,26px);font-size:16px;line-height:1.65;-webkit-user-select:text;user-select:text;}
+  .card{width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.2);}
+  .card h2,.hub h2{font-size:22px;line-height:1.45;margin:.2em 0 .45em;}
+  .card h3,.hub h3{font-size:17px;margin:1em 0 .3em;}
+  .card p,.hub p{margin:.5em 0 .8em;}
+  .card small,.hub small{color:var(--muted);font-size:14px;}
+  .card button,.hub button,.hub .btnLink{font:inherit;color:#193f38;background:var(--btn);border:1.5px solid var(--btnLine);
+    padding:10px 15px;border-radius:11px;cursor:pointer;text-align:left;text-decoration:none;display:inline-block;margin:4px 6px 4px 0;}
+  .card button:hover,.card button:focus-visible,.hub button:hover,.hub button:focus-visible,.hub .btnLink:hover{background:var(--hover);}
+  .card button:disabled,.hub button:disabled{cursor:default;opacity:.6;}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;}
+  .row button{margin:0;}
+  .row button:not(.ghost){background:var(--primary);color:#fff;border-color:var(--primary);}
+  .row button:not(.ghost):hover{background:#2c6a5c;}
+  .row button[hidden]{display:none;}
+  .card details,.hub details{margin:10px 0;}
+  .card summary,.hub summary{cursor:pointer;font-weight:600;}
+  .card details img{max-height:120px;max-width:45%;object-fit:contain;margin:4px 8px 4px 0;vertical-align:top;}
+  p.coach{position:relative;background:#fff0cb;color:#573119;border:2px solid #99502c;border-radius:14px;
+    box-shadow:0 3px 0 #d4b88a;padding:9px 12px 9px 42px;line-height:1.45;}
+  p.coach::before{content:"📣";position:absolute;left:12px;top:8px;font-size:19px;}
+  ul.checks{list-style:none;padding:0;margin:8px 0;}
+  ul.checks li{padding:4px 0 4px 1.7em;position:relative;}
+  ul.checks li::before{position:absolute;left:0;font-weight:700;}
+  ul.checks li.ok::before{content:"✓";color:var(--ok);}
+  ul.checks li.no::before{content:"✗";color:var(--bad);}
+  ul.checks li.info::before{content:"•";color:var(--muted);}
+  .stars{letter-spacing:1px;color:#b07a12;}
+  /* 首頁：與練習場同樣的單欄卡片頁 */
+  .sheet.page{display:none;background:var(--paper);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0;align-items:flex-start;}
+  .sheet.page.on{display:block;}
+  .hub{max-width:760px;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(64px + env(safe-area-inset-bottom,0px));
+    color:var(--ink);font-size:16px;line-height:1.65;}
+  .hub header{background:var(--head);color:#fff;border-radius:18px;padding:20px 24px;border-bottom:5px solid var(--gold);}
+  .hub header a{color:#ffe7ac;}
+  .hub a{color:#215f55;}
+  .hub header{padding-right:96px;}
+  .hub header h1{font-size:clamp(24px,6vw,40px);margin:6px 0 2px;line-height:1.3;letter-spacing:.02em;}
+  .hub header p{margin:0;color:#e4efe9;}
+  .hub article{margin:14px 0;}
+  .hub .choices{display:grid;gap:9px;margin:10px 0;}
+  .hub .choices button{margin:0;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .hub .choices button .s{font-size:14px;color:var(--muted);white-space:nowrap;}
+  .hub input[type=search]{width:100%;font:inherit;padding:9px 12px;border:1.5px solid var(--btnLine);border-radius:11px;background:#fff;color:var(--ink);margin:6px 0;-webkit-user-select:text;user-select:text;}
+  .hub ul{padding-left:1.3em;margin:.4em 0;}
+  @media (max-width:430px){
+    #hud .title{font-size:17px;padding-right:150px;}
+    #hud .title .st{display:block;margin:0;font-size:12px;line-height:1.2;}
+    #btnPause,#btnMute{font-size:14px;padding:5px 10px;}
+  }
+  @media (max-height:500px) and (orientation:landscape){
+    #hud .title{font-size:16px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px;}
+    #hud .info{padding-top:3px;padding-bottom:3px;}
+    .pedal{min-height:64px;}
+    #hintBar{bottom:calc(84px + env(safe-area-inset-bottom,0px));font-size:14px;}
+  }
 </style>
 </head>
 <body>
@@ -166,6 +244,7 @@
 <div id="hud" hidden>
   <div class="meta">
     <div class="title" id="hudTitle">穩當路試</div>
+    <div class="info">
     <div class="sub" id="hudSub"></div>
     <div class="dmgHud" id="hudDmg" hidden>
       <div class="dmgRow">
@@ -177,6 +256,7 @@
     <div class="pedalHud" id="hudPedals" aria-hidden="true">
       <div class="ph brake" id="hudBrake"><span>煞車</span><span class="phSegs"><i></i><i></i><i></i><i></i></span></div>
       <div class="ph gas" id="hudGas"><span>油門</span><span class="phSegs"><i></i><i></i><i></i><i></i></span></div>
+    </div>
     </div>
   </div>
 </div>
@@ -200,39 +280,38 @@
   </button>
 </div>
 
-<div class="sheet on" id="sheetMenu">
-  <div class="card">
-    <h1>穩當路試</h1>
-    <p>先練三關，學會油門、收油和停車，再進入普通小型車考照挑戰。</p>
-    <details><summary>觸控與鍵盤操作</summary><p>點踏板是輕踩，按住約 0.6 秒會逐漸踩滿。按住時上下滑可調力道。鍵盤用 W 加油，S 煞車，空白鍵也能煞車。完全停穩後再按煞車可倒車。</p></details>
-    <p><a href="license/index.html" style="color:#175a50;font-weight:bold">進入考照練習場　→</a>　筆試・場考・道路駕駛</p>
-    <div class="levels" id="levelList"></div>
-  </div>
+<div class="sheet page on" id="sheetMenu">
+  <main class="hub">
+    <header><a href="license/index.html">考照練習場 →</a><h1>穩當路試</h1><p>油門、收油、停車，一站一站練穩。</p></header>
+    <section id="levelList"></section>
+  </main>
 </div>
 
 <div class="sheet" id="sheetPause">
-  <div class="card">
-    <h1>暫停</h1>
-    <p id="pauseHint"></p>
+  <article class="card">
+    <h2>暫停</h2>
+    <small id="pauseLevel"></small>
+    <p id="pauseHint" class="coach"></p>
     <div class="row">
       <button type="button" id="btnResume">繼續</button>
-      <button type="button" class="ghost" id="btnRetryPause">重來</button>
-      <button type="button" class="ghost" id="btnMenuPause">關卡列表</button>
+      <button type="button" class="ghost" id="btnRetryPause">重新起步</button>
+      <button type="button" class="ghost" id="btnMenuPause">回首頁</button>
     </div>
-  </div>
+  </article>
 </div>
 
 <div class="sheet" id="sheetResult">
-  <div class="card">
-    <h1 id="resultTitle">到達</h1>
-    <p id="resultBody"></p>
+  <article class="card">
+    <h2 id="resultTitle">到達</h2>
+    <div id="resultBody"></div>
     <div class="row">
-      <button type="button" id="btnNext">下一關</button>
-      <button type="button" class="ghost" id="btnRetry">再試一次</button>
-      <button type="button" class="ghost" id="btnMenu">關卡列表</button>
+      <button type="button" id="btnNext">下一站</button>
+      <button type="button" class="ghost" id="btnAlt" hidden>接著自由挑戰</button>
+      <button type="button" class="ghost" id="btnRetry">再練一次</button>
+      <button type="button" class="ghost" id="btnMenu">回首頁</button>
     </div>
     <button type="button" id="adContinueBtn">看廣告再試一次（保留這次機會）</button>
-  </div>
+  </article>
 </div>
 
 <div id="adFake" aria-live="polite">

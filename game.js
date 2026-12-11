@@ -3923,25 +3923,218 @@
     return "★".repeat(n) + "☆".repeat(Math.max(0, 3 - n));
   }
 
-  function renderMenu() {
-    el.levelList.innerHTML = "";
-    LEVELS.forEach(function (L) {
-      if (L.id === 1 || L.id === 4) {
-        const title = document.createElement("h2"); title.style.gridColumn = "1 / -1";
-        title.textContent = L.id === 1 ? "操作教學" : "自由挑戰"; el.levelList.append(title);
-      }
-      const btn = document.createElement("button");
-      const locked = L.id > store.unlocked && !DEBUG && !AUTO_BOT;
-      if (locked) btn.classList.add("locked");
-      const stars = store.stars[L.id] || 0;
-      const best = store.bestTime[L.id];
-      btn.innerHTML = "<div class='n'>" + L.id + "　" + L.name + "</div>" +
-        "<div class='s'><span class='stars'>" + (stars ? starText(stars) : "尚未通過") + "</span>" +
-        (best != null ? "　最佳 " + best.toFixed(2) + " 秒" : "") + "</div>";
-      btn.disabled = !!locked;
-      btn.addEventListener("click", function () { if (!locked) startLevel(L.id); });
-      el.levelList.appendChild(btn);
+
+  // ---------- 首頁、選關、評分項目（版面同考照練習場） ----------
+  const TUTORIAL_IDS = [1, 2, 3];
+  const FREE_IDS = LEVELS.filter(function (L) { return L.id > 3; }).map(function (L) { return L.id; });
+  const MARK_SPEED = "道路駕駛 五-9：行車速度控制不當（彎道、坡道、狹橋等應減速路段未減速慢行）";
+  const MARK_TECH = "其他技術操作：起步動作、油門控制、煞車操作不當";
+  // 每站完成後對照的真實駕駛重點與筆試原題（題號同考照練習場題庫）
+  const LEVEL_NOTES = {
+    1: { ids: [748, 817], mark: "場考 十一、" + MARK_TECH, lesson: "先輕踩油門起步，接近停車位置前就收油滑行，再輕踩煞車停穩。急煞讓車輪鎖死，煞車距離反而變長。" },
+    2: { ids: [799, 1003, 613], mark: "場考 九、上下坡道：上坡倒退 15 公分以上、下坡放空檔行駛或熄火", lesson: "上坡持續給油，下坡前先收油。下坡不可熄火或放空檔滑行，長下坡用低速檔配合煞車。" },
+    3: { ids: [613, 811], mark: MARK_SPEED, lesson: "路面有變化時提早判斷車速，落地後先收油穩住車身。不熟悉的路段要減速慢行，作隨時停車之準備。" },
+    4: { ids: [602, 613], mark: "道路駕駛 八、" + MARK_TECH, lesson: "車身晃動時先放鬆油門，避免急加速或急煞，讓車子自己恢復穩定。" },
+    5: { ids: [196, 613], mark: "場考 九、上下坡道：上坡倒退、坡道熄火", lesson: "陡坡用穩定的油門爬升，低速檔扭力較大。接近坡頂先收油，避免衝過坡頂失控。" },
+    6: { ids: [408, 615, 613], mark: MARK_SPEED, lesson: "狹橋路段要減速慢行，不得超車或迴車。在橋上保持穩定車速，不急煞也不衝刺。" },
+    7: { ids: [858, 41], mark: MARK_SPEED, lesson: "載貨行駛要增加車距、提前減速。貨物要固定好，掉落路面也會受罰。" },
+    8: { ids: [309, 613], mark: MARK_SPEED, lesson: "車速愈快，可見視野愈窄、判斷時間愈短。接近路況變化前就先調整車速。" },
+    9: { ids: [621, 602], mark: MARK_SPEED, lesson: "彎道和坡頂的速度愈快，離心力愈大。輪胎打滑時放鬆油門，避免急加速或急煞。" },
+    10: { ids: [877, 613], mark: MARK_SPEED, lesson: "橋樑有載重限制。路面狀況不明時，減速通過並隨時準備停車。" },
+    11: { ids: [641, 613], mark: MARK_SPEED, lesson: "連續顛簸的路段要固定貨物、減速慢行，隨時準備停車。" },
+    12: { ids: [858, 799, 613], mark: "場考 十、環場道路行駛：未能完成考驗或漏考任一科目", lesson: "綜合路段要依每段路況調整車速：坡道不空檔滑行，載貨增加車距，終點前提早收油。" },
+    13: { ids: [983, 417, 295], mark: MARK_SPEED, lesson: "結冰路面抓地力差，油門和煞車都要很緩和。長下坡用低速檔，不要過度使用腳煞車。" },
+    14: { ids: [811, 613], mark: MARK_SPEED, lesson: "前方道路中斷或橋面移開時，先停車查看清楚，確認通路恢復再前進。" },
+    15: { ids: [147, 145], mark: "場考 七、鐵路平交道：不停車察看或闖越、停車時前懸超越停止線", lesson: "平交道警示燈亮、警鈴響起時，在停止線前停車。遮斷器故障時，聽從看守人員指揮。" },
+    16: { ids: [407, 858], mark: "道路駕駛 四、路邊臨時停車", lesson: "停車要依順行方向停妥在指定位置。載貨時提前減速，避免急煞讓貨物移位。" },
+    17: { ids: [393, 696, 707], mark: MARK_SPEED, lesson: "強風讓車身搖晃時，穩握方向盤、減速並加大車距。雨天路滑要增加安全距離；無照明路段又無來車時，適時使用遠光燈。" },
+    18: { ids: [265, 696, 858], mark: MARK_SPEED, lesson: "夜間會車改用近光燈，路面濕滑時加大車距；載貨停靠前提早收油、輕踩煞車。" }
+  };
+
+  function mk(tag, text, cls) {
+    const n = document.createElement(tag);
+    if (text !== undefined && text !== null) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function mkBtn(label, action, cls) {
+    const b = mk("button", label, cls);
+    b.type = "button";
+    b.addEventListener("click", action);
+    return b;
+  }
+  function isDockLevel(L) { return /dockBay/.test(String(L.build)); }
+  function isUnlocked(id) { return id <= store.unlocked || DEBUG || AUTO_BOT; }
+  function isDone(id) { return (store.stars[id] || 0) > 0; }
+  function groupOf(id) { return id <= 3 ? { name: "操作教學", ids: TUTORIAL_IDS } : { name: "自由挑戰", ids: FREE_IDS }; }
+  function stationLabel(id) {
+    const g = groupOf(id);
+    return g.name + "　第 " + (g.ids.indexOf(id) + 1) + " / " + g.ids.length + " 站";
+  }
+  function nextStation(ids) {
+    for (let i = 0; i < ids.length; i++) if (!isDone(ids[i]) && isUnlocked(ids[i])) return ids[i];
+    return null;
+  }
+  function hubCard(title) {
+    const box = mk("article");
+    box.append(mk("h2", title));
+    el.levelList.append(box);
+    return box;
+  }
+  function hubReset() {
+    el.levelList.replaceChildren();
+    el.menu.scrollTop = 0;
+  }
+
+  function renderMenu() { hubHome(); }
+
+  function hubHome() {
+    hubReset();
+    const all = TUTORIAL_IDS.concat(FREE_IDS);
+    const next = nextStation(all);
+    const started = all.some(isDone);
+    const intro = hubCard("上路練踏板");
+    intro.append(mk("p", "自己控制油門和煞車，把車穩穩停進旗門。完成任務後，再對照考照原題。"));
+    const launch = mk("div", null, "row");
+    launch.append(
+      mkBtn(started && next ? "接續練車" : "出發練車", function () { startLevel(next || 1); }),
+      mkBtn("選擇關卡", levelPicker)
+    );
+    intro.append(launch);
+
+    [["操作教學", TUTORIAL_IDS, "從起步、緩坡到小缺口，先學會給油、收油和停穩。"],
+     ["自由挑戰", FREE_IDS, "蹺板、窄橋、陶罐、結冰路和夜路，練習依路況控制車速。"]].forEach(function (g) {
+      const ids = g[1];
+      const box = hubCard(g[0]);
+      box.append(mk("p", g[2]));
+      const open = isUnlocked(ids[0]);
+      const first = mkBtn("從第一站開始", function () { startLevel(ids[0]); });
+      first.disabled = !open;
+      box.append(first);
+      const nx = nextStation(ids);
+      const idx = nx ? ids.indexOf(nx) : -1;
+      if (idx > 0) box.append(mkBtn("接續第 " + (idx + 1) + " 站", function () { startLevel(nx); }));
+      const done = ids.filter(isDone).length;
+      const stars = ids.reduce(function (n, id) { return n + (store.stars[id] || 0); }, 0);
+      if (!open) box.append(mk("small", "　完成操作教學第 3 站後開放。"));
+      else box.append(mk("small", "　已操作完成 " + done + " / " + ids.length + (done ? "　星等 " + stars + " / " + ids.length * 3 : "")));
+      box.append(mk("p"), mkBtn("查看各站評分項目", function () { rubricView(g[0], ids); }));
     });
+
+    const lic = hubCard("小客車考照練習場");
+    lic.append(mk("p", "筆試原題每回 10 題，可查題號、重練錯題、看危險感知影片；場地駕駛和道路駕駛也能一站一站練。"));
+    const a = mk("a", "進入考照練習場", "btnLink");
+    a.href = "license/index.html";
+    lic.append(a);
+
+    const help = hubCard("操作方式");
+    help.append(mk("p", "點踏板是輕踩，按住約 0.6 秒會逐漸踩滿，按住時上下滑可調力道。鍵盤用 W 加油、S 煞車，空白鍵也能煞車。完全停穩後再按煞車可倒車。"));
+    help.append(mk("small", "星等依完成時間與車況計算，只記錄遊戲中的操作，不代表實際考驗結果。"));
+  }
+
+  function levelPicker() {
+    hubReset();
+    const box = hubCard("選擇關卡");
+    box.append(mk("p", "共 " + LEVELS.length + " 站。完成後可翻看對應的筆試原題。"));
+    const search = mk("input");
+    search.type = "search";
+    search.placeholder = "搜尋關卡名稱或站號";
+    search.setAttribute("aria-label", search.placeholder);
+    const list = mk("div");
+    function filter() {
+      const q = search.value.trim();
+      const num = Number(q);
+      list.replaceChildren();
+      [["操作教學", TUTORIAL_IDS], ["自由挑戰", FREE_IDS]].forEach(function (g) {
+        const group = mk("div", null, "choices");
+        g[1].forEach(function (id, i) {
+          const L = levelById(id);
+          if (q && L.name.indexOf(q) < 0 && num !== id) return;
+          const open = isUnlocked(id);
+          const best = store.bestTime[id];
+          const b = mkBtn("", function () { if (open) startLevel(id); });
+          b.append(mk("span", (isDone(id) ? "✓　" : "") + "第 " + id + " 站　" + L.name));
+          b.append(mk("span", !open ? "尚未開放" : isDone(id) ? (starText(store.stars[id]) + (best != null ? "　" + best.toFixed(1) + " 秒" : "")) : "尚未完成", "s"));
+          b.disabled = !open;
+          group.append(b);
+        });
+        if (group.childElementCount) list.append(mk("h3", g[0]), group);
+      });
+      if (!list.childElementCount) list.append(mk("p", "找不到對應關卡，可換個名稱或站號。"));
+    }
+    search.addEventListener("input", filter);
+    filter();
+    box.append(search, list, mkBtn("回首頁", hubHome));
+  }
+
+  function rubricView(name, ids) {
+    hubReset();
+    const box = hubCard(name + "評分項目");
+    box.append(mk("p", "每站都要把車停進旗門區並停穩才算完成。星等依完成時間與車況計算。"));
+    ids.forEach(function (id) {
+      const L = levelById(id);
+      const note = LEVEL_NOTES[id] || {};
+      const d = mk("details");
+      d.append(mk("summary", "第 " + (ids.indexOf(id) + 1) + " 站　" + L.name));
+      const ul = mk("ul");
+      ul.append(mk("li", isDockLevel(L) ? "完成：把陶罐完整停進卸貨月台並停穩。" : "完成：停進旗門區並停穩。"));
+      ul.append(mk("li", "★★★：" + L.par3 + " 秒內完成，且車身零件都在。"));
+      ul.append(mk("li", "★★：" + L.par2 + " 秒內完成。"));
+      ul.append(mk("li", "★：完成即得。"));
+      if (L.cargo) ul.append(mk("li", "陶罐摔破或掉出車斗，這次就不算完成。"));
+      ul.append(mk("li", "掉出跑道、車子報廢或超過 180 秒，這次不算完成。"));
+      if (note.mark) ul.append(mk("li", "對照考照評分：" + note.mark));
+      d.append(ul);
+      box.append(d);
+    });
+    const ref = mk("a", "查閱監理所評分標準");
+    ref.href = "https://tpcmv.thb.gov.tw/cp.aspx?n=9440";
+    ref.target = "_blank"; ref.rel = "noopener";
+    box.append(ref, mk("p"), mkBtn("回首頁", hubHome));
+  }
+
+  // 筆試題庫只在要對照原題時才載入
+  let bankLoad = null;
+  function loadBank() {
+    if (bankLoad) return bankLoad;
+    bankLoad = new Promise(function (resolve, reject) {
+      if (typeof bank !== "undefined") { resolve(bank); return; }
+      const s = document.createElement("script");
+      s.src = "license/bank.js";
+      s.onload = function () { typeof bank !== "undefined" ? resolve(bank) : reject(new Error("bank")); };
+      s.onerror = function () { bankLoad = null; reject(new Error("bank")); };
+      document.head.appendChild(s);
+    });
+    return bankLoad;
+  }
+  function originalQuestions(ids) {
+    const d = mk("details");
+    d.append(mk("summary", "對照官方原題（" + ids.length + " 題）"));
+    const holder = mk("div");
+    holder.append(mk("p", "載入原題中…"));
+    d.append(holder);
+    d.addEventListener("toggle", function () {
+      if (!d.open || d.dataset.loaded) return;
+      loadBank().then(function (b) {
+        d.dataset.loaded = "1";
+        holder.replaceChildren();
+        ids.forEach(function (id) {
+          const q = b[id - 1];
+          if (!q) return;
+          holder.append(mk("h3", q.video ? "危險感知 " + (id - 1090) : "第 " + id + " 題"), mk("p", q.stem));
+          (q.images || []).forEach(function (file, i) {
+            const img = mk("img");
+            img.src = "license/signs/" + file;
+            img.alt = "原題 " + id + " 圖 " + (i + 1);
+            holder.append(img);
+          });
+          holder.append(mk("p", "官方答案：" + q.options[q.answer - 1]));
+        });
+      }).catch(function () {
+        holder.replaceChildren(mk("p", "原題暫時載入失敗，稍後再打開一次。"));
+      });
+    });
+    return d;
   }
 
   function showMenu() {
@@ -3965,7 +4158,8 @@
     countT = 0;
     setSheet("");
     el.hud.hidden = false;
-    el.hudTitle.textContent = level.id + "　" + level.name;
+    el.hudTitle.textContent = level.name;
+    el.hudTitle.append(mk("span", stationLabel(level.id), "st"));
     el.hudSub.textContent = "準備";
     el.controls.classList.add("on");
     el.hint.textContent = level.hint;
@@ -3996,6 +4190,7 @@
     if (st !== "play" && st !== "countdown") return;
     st = "pause";
     setSheet("pause");
+    document.getElementById("pauseLevel").textContent = level.name + "・" + stationLabel(level.id);
     document.getElementById("pauseHint").textContent = level.hint;
     el.controls.classList.remove("on");
     syncPauseBtn();
@@ -4011,26 +4206,32 @@
     setSheet("result");
     el.controls.classList.remove("on");
     el.count.classList.remove("on");
+    el.hint.classList.remove("on");
     const r = result;
-    el.resultTitle.textContent = r.ok ? "穩當到達" : "這次沒過";
-    const lines = [];
-    if (r.ok) {
-      lines.push("時間 " + r.time.toFixed(2) + " 秒　" + starText(r.stars));
-      if (level.cargo) lines.push(r.cargoOk ? "陶罐平安。" : "陶罐沒保住。");
-      if (r.partsOk) {
-        const ov = r.dmg ? r.dmg.overall : 0;
-        lines.push(ov >= 0.25 ? "車身有擦痕，零件都還在。" : "車身零件都還在。");
-      } else {
-        lines.push("掉了 " + r.broken + " 件。");
-      }
-    } else {
-      lines.push(r.reason + "。");
-      lines.push("用過 " + r.time.toFixed(2) + " 秒。");
-    }
-    el.resultBody.innerHTML = lines.join("<br>");
+    const note = LEVEL_NOTES[level.id] || {};
+    el.resultTitle.textContent = (r.ok ? "完成・" : "這次沒過・") + level.name;
+    const body = el.resultBody;
+    body.replaceChildren();
+    body.append(mk("small", stationLabel(level.id)));
+    if (r.ok) body.append(mk("p", note.lesson || level.hint));
+    else body.append(mk("p", r.reason + "。用時 " + r.time.toFixed(2) + " 秒。"), mk("p", level.hint, "coach"));
+    const checks = mk("ul", null, "checks");
+    function check(state, text) { checks.append(mk("li", text, state)); }
+    check(r.ok ? "ok" : "no", (meta.goal && meta.goal.dock) ? "把陶罐停進卸貨月台並停穩" : "停進旗門區並停穩");
+    if (level.cargo) check(r.cargoOk ? "ok" : "no", r.cargoOk ? "陶罐完整" : "陶罐沒保住");
+    if (r.partsOk) {
+      const ov = r.dmg ? r.dmg.overall : 0;
+      check("ok", ov >= 0.25 ? "車身有擦痕，零件都還在" : "車身零件都在");
+    } else check("no", "掉了 " + r.broken + " 件零件");
+    if (r.ok) check("info", "用時 " + r.time.toFixed(2) + " 秒　" + starText(r.stars) + "（★★★ 需 " + level.par3 + " 秒內且零件都在）");
+    body.append(checks);
+    if (r.ok && note.ids && note.ids.length) body.append(originalQuestions(note.ids));
     const hasNext = r.ok && level.id < LEVELS.length;
-    el.btnNext.textContent = level.id === 3 ? "進入考照練習場" : "下一關";
+    el.btnNext.textContent = level.id === 3 ? "進入考照練習場" : "下一站";
     el.btnNext.style.display = hasNext ? "" : "none";
+    const alt = document.getElementById("btnAlt");
+    alt.hidden = !(r.ok && level.id === 3);
+    document.getElementById("btnRetry").textContent = "再練一次";
     el.hudSub.textContent = r.ok ? ("完成　" + r.time.toFixed(2) + " 秒") : r.reason;
     syncPauseBtn();
   }
@@ -4337,6 +4538,7 @@
   document.getElementById("btnRetry").addEventListener("click", function () { startLevel(level.id); });
   document.getElementById("btnMenu").addEventListener("click", showMenu);
   document.getElementById("btnNext").addEventListener("click", goNextOrMenu);
+  document.getElementById("btnAlt").addEventListener("click", function () { startLevel(4); });
   document.getElementById("adContinueBtn").addEventListener("click", function (ev) {
     ev.preventDefault(); ev.stopPropagation(); clickContinueAd();
   });
