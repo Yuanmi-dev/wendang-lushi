@@ -174,7 +174,8 @@ function markerTask(box,m,finish){
   const position=node('output',undefined,'distance'),status=node('p');status.setAttribute('role','status');
   const draw=warningScene(canvas,m,input);
   function update(){const d=Number(input.value);position.textContent=(d<0?'車尾前方 ':'距車尾後方 ')+Math.abs(d)+' 公尺';draw();}
-  const confirm=button('確認警戒位置',()=>{
+  const confirm=button('確認警戒位置',event=>{
+    event.preventDefault();
     const distance=Number(input.value);
     if(distance<m.low||distance>m.high){
       coachTip(status,distance<=0?'三角牌要設在後車接近的方向。':distance<m.low?'後車來不及反應，請把警示點往後移。':'警示點超過本路段範圍，往車尾移近。');return;
