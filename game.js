@@ -1595,113 +1595,85 @@
     }
   }
   function paintBodyDecals(g, w, h, d) {
-    function seedRnd(seed) {
-      let s0 = (seed >>> 0) || 1;
-      return function () { s0 = (s0 * 1664525 + 1013904223) >>> 0; return s0 / 4294967296; };
-    }
-    function strokes(x0, y0, x1, y1, amt, seed) {
-      if (amt < CFG.DMG_LIGHT) return;
-      const rnd = seedRnd(seed);
-      const t = Math.max(0, (amt - CFG.DMG_LIGHT) / (1 - CFG.DMG_LIGHT));
-      const n = 3 + Math.floor(t * 12);
-      g.save();
-      g.globalCompositeOperation = "source-atop";
-      // 先鋪一層髒污，讓刮痕在縮小後仍看得出；輕微時較淡
-      if (amt >= CFG.DMG_LIGHT) {
-        g.fillStyle = "rgba(32,24,16," + (0.06 + t * 0.26) + ")";
-        for (let i = 0; i < 2 + Math.floor(amt * 3); i++) {
-          const x = x0 + rnd() * (x1 - x0);
-          const y = y0 + rnd() * (y1 - y0);
-          g.beginPath();
-          g.ellipse(x, y, (x1 - x0) * (0.18 + rnd() * 0.22), (y1 - y0) * (0.12 + rnd() * 0.18), rnd() * 0.8, 0, Math.PI * 2);
-          g.fill();
-        }
-      }
-      g.strokeStyle = "rgba(18,12,8," + (0.34 + t * 0.5) + ")";
-      g.lineWidth = Math.max(7, w * 0.008) + amt * w * 0.01;
-      g.lineCap = "round";
+    // 平面畫風的損傷：凹陷＝幾塊深一點的黃色平面色塊；刮痕＝幾條細線；裂窗＝乾淨的細白裂線。不畫焦黑、髒污。
+    const DENT = "#d9a23f", LINE = "#a8742a";
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    function dents(list, amt) {
+      if (amt < CFG.DMG_DENT) return;
+      const n = amt >= CFG.DMG_HEAVY ? list.length : Math.max(1, list.length - 1);
+      g.fillStyle = DENT;
       for (let i = 0; i < n; i++) {
-        const x = x0 + rnd() * (x1 - x0);
-        const y = y0 + rnd() * (y1 - y0);
-        const a = (rnd() - 0.45) * 0.9;
-        const len = w * (0.05 + rnd() * (0.07 + amt * 0.08));
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len * 0.42);
+        const q = list[i];
+        g.beginPath(); g.moveTo(q[0][0] * w, q[0][1] * h);
+        for (let k = 1; k < q.length; k++) g.lineTo(q[k][0] * w, q[k][1] * h);
+        g.closePath(); g.fill();
+      }
+    }
+    function scratches(list, amt) {
+      if (amt < CFG.DMG_LIGHT) return;
+      const n = amt >= CFG.DMG_DENT ? list.length : Math.min(2, list.length);
+      g.strokeStyle = "#9c6a24"; g.lineWidth = 5; g.lineCap = "round";
+      for (let i = 0; i < n; i++) {
+        const q = list[i];
+        g.beginPath(); g.moveTo(q[0] * w, q[1] * h);
+        for (let k = 2; k < q.length; k += 2) g.lineTo(q[k] * w, q[k + 1] * h);
+        g.stroke();
+      }
+    }
+    // 精靈朝右：車頭在右側。凹陷色塊（固定位置，避免雜亂）
+    dents([[[0.80, 0.62], [1.00, 0.66], [0.96, 0.80], [0.84, 0.82]], [[0.72, 0.50], [0.80, 0.50], [0.78, 0.60], [0.71, 0.58]]], d.front);
+    dents([[[0.02, 0.56], [0.13, 0.54], [0.15, 0.70], [0.02, 0.72]], [[0.04, 0.76], [0.17, 0.78], [0.14, 0.86], [0.03, 0.85]]], d.rear);
+    dents([[[0.40, 0.56], [0.52, 0.54], [0.54, 0.66], [0.42, 0.68]], [[0.55, 0.70], [0.64, 0.68], [0.62, 0.78], [0.54, 0.79]]], d.side);
+    dents([[[0.36, 0.08], [0.50, 0.08], [0.48, 0.13], [0.37, 0.13]]], d.roof);
+    scratches([[0.80, 0.62, 0.95, 0.60], [0.84, 0.74, 0.97, 0.72], [0.76, 0.84, 0.90, 0.83]], d.front);
+    scratches([[0.04, 0.62, 0.18, 0.60], [0.05, 0.76, 0.20, 0.75], [0.06, 0.50, 0.16, 0.49]], d.rear);
+    scratches([[0.34, 0.78, 0.50, 0.77], [0.46, 0.84, 0.62, 0.83], [0.36, 0.52, 0.44, 0.51]], d.side);
+    scratches([[0.30, 0.10, 0.44, 0.10], [0.46, 0.12, 0.56, 0.12]], d.roof);
+    // 裂窗：前側窗（約 x 492–740、y 76–182）上的細白裂線
+    if (d.front >= 0.45 || d.roof >= 0.4) {
+      const amt = Math.max(d.front, d.roof);
+      const cx = w * 0.545, cy = h * 0.30;
+      g.save();
+      g.beginPath(); g.moveTo(492, 76); g.lineTo(606, 76); g.quadraticCurveTo(676, 86, 740, 182); g.lineTo(492, 182); g.closePath(); g.clip();
+      g.strokeStyle = "#f4fbf7"; g.lineWidth = 3.2; g.lineCap = "round"; g.lineJoin = "round";
+      const rays = [[-1, -0.35], [-0.55, -0.9], [0.35, -0.95], [0.95, -0.3], [0.8, 0.75], [-0.2, 1], [-0.95, 0.55]];
+      const n = amt >= CFG.DMG_HEAVY ? rays.length : 4;
+      for (let i = 0; i < n; i++) {
+        const r = rays[i], L = 46 + (i % 3) * 10;
+        g.beginPath(); g.moveTo(cx, cy);
+        g.lineTo(cx + r[0] * L * 0.55 + 4, cy + r[1] * L * 0.5 - 3);
+        g.lineTo(cx + r[0] * L, cy + r[1] * L * 0.9);
         g.stroke();
       }
       if (amt >= CFG.DMG_DENT) {
-        const dent = (amt - CFG.DMG_DENT) / (1 - CFG.DMG_DENT);
-        for (let i = 0; i < 2 + Math.floor(amt * 3); i++) {
-          const x = x0 + rnd() * (x1 - x0);
-          const y = y0 + rnd() * (y1 - y0);
-          const rx = w * (0.035 + rnd() * 0.05 + dent * 0.03);
-          const ry = h * (0.06 + rnd() * 0.08);
-          g.fillStyle = "rgba(12,8,6," + (0.22 + dent * 0.32) + ")";
-          g.beginPath();
-          g.ellipse(x, y, rx, ry, rnd() * 1.1, 0, Math.PI * 2);
-          g.fill();
-          g.strokeStyle = "rgba(8,6,4," + (0.35 + dent * 0.3) + ")";
-          g.lineWidth = Math.max(3, w * 0.004);
-          g.stroke();
-        }
-      }
-      g.restore();
-    }
-    // 精靈朝右：車頭在右側
-    strokes(w * 0.70, h * 0.38, w * 0.98, h * 0.92, d.front, 11);
-    strokes(w * 0.02, h * 0.28, w * 0.28, h * 0.88, d.rear, 29);
-    strokes(w * 0.30, h * 0.42, w * 0.68, h * 0.90, d.side, 47);
-    strokes(w * 0.22, h * 0.04, w * 0.58, h * 0.28, d.roof, 67);
-    if (d.front >= 0.45 || d.roof >= 0.4) {
-      const amt = Math.max(d.front, d.roof);
-      const rnd = seedRnd(91);
-      // 側窗中心大約在精靈中前上緣
-      const cx = w * 0.55, cy = h * 0.30;
-      g.save();
-      g.globalCompositeOperation = "source-atop";
-      g.fillStyle = "rgba(20,28,36," + (0.10 + amt * 0.16) + ")";
-      g.beginPath();
-      g.ellipse(cx, cy, w * 0.11, h * 0.16, -0.15, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = "rgba(230,236,240," + (0.55 + amt * 0.35) + ")";
-      g.lineWidth = Math.max(3, w * 0.0035);
-      g.lineCap = "round";
-      for (let i = 0; i < 7 + Math.floor(amt * 6); i++) {
-        const a = rnd() * Math.PI * 2;
-        const len = w * (0.04 + rnd() * 0.09);
         g.beginPath();
-        g.moveTo(cx, cy);
-        g.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len * 0.75);
-        g.stroke();
-        if (rnd() > 0.4) {
-          const mid = 0.35 + rnd() * 0.4;
-          const bx = cx + Math.cos(a) * len * mid, by = cy + Math.sin(a) * len * mid * 0.75;
-          const ba = a + (rnd() - 0.5) * 1.5;
-          g.beginPath();
-          g.moveTo(bx, by);
-          g.lineTo(bx + Math.cos(ba) * w * 0.03, by + Math.sin(ba) * h * 0.04);
-          g.stroke();
+        for (let i = 0; i < n; i++) {
+          const r = rays[i], L = (46 + (i % 3) * 10) * 0.55;
+          const x = cx + r[0] * L, y = cy + r[1] * L * 0.9;
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
         }
+        g.closePath(); g.stroke();
       }
       g.restore();
     }
+    g.restore();
     if (d.bumperOff) {
+      // 前保險桿脫落：切掉車頭下緣前段，露出平面的深黃色斷面（不塗黑）
       g.save();
       g.globalCompositeOperation = "destination-out";
       g.beginPath();
-      g.moveTo(w * 0.86, h * 0.55);
-      g.lineTo(w, h * 0.52);
+      g.moveTo(w * 0.955, h * 0.70);
+      g.lineTo(w, h * 0.68);
       g.lineTo(w, h);
-      g.lineTo(w * 0.78, h);
-      g.lineTo(w * 0.84, h * 0.72);
+      g.lineTo(w * 0.94, h);
       g.closePath();
       g.fill();
       g.restore();
       g.save();
       g.globalCompositeOperation = "source-atop";
-      g.fillStyle = "rgba(28,24,20,0.85)";
-      g.fillRect(w * 0.80, h * 0.58, w * 0.08, h * 0.42);
+      g.fillStyle = "#c8912f";
+      g.fillRect(w * 0.945, h * 0.69, w * 0.02, h * 0.31);
       g.restore();
     }
   }
@@ -1716,7 +1688,7 @@
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const g = c.getContext("2d");
-    const warp = !fxIsLow() && (d.front >= CFG.DMG_DENT || d.rear >= CFG.DMG_DENT);
+    const warp = false; // 平面畫風：不做切片變形，凹陷改畫平面色塊
     if (warp) warpBodySlices(g, base, w, h, d.front, d.rear);
     else g.drawImage(base, 0, 0);
     paintBodyDecals(g, w, h, d);
@@ -1736,22 +1708,20 @@
     c.width = w; c.height = h;
     const g = c.getContext("2d");
     g.drawImage(base, 0, 0);
+    // 平面畫風：輪胎損傷＝輪圈上幾道深色短痕，重度時輪圈變暗；不畫放射裂紋
     g.globalCompositeOperation = "source-atop";
-    g.strokeStyle = "rgba(230,230,230," + (0.25 + wd * 0.4) + ")";
-    g.lineWidth = 2;
-    const n = 3 + Math.floor(wd * 4);
-    for (let i = 0; i < n; i++) {
-      const a = i * 1.7 + wd;
-      g.beginPath();
-      g.moveTo(w * 0.5, h * 0.5);
-      g.lineTo(w * 0.5 + Math.cos(a) * w * 0.46, h * 0.5 + Math.sin(a) * h * 0.46);
-      g.stroke();
-    }
     if (wd >= CFG.DMG_HEAVY) {
-      g.fillStyle = "rgba(0,0,0,0.28)";
+      g.fillStyle = "#8d9790";
+      g.beginPath(); g.arc(w * 0.5, h * 0.5, w * 0.255, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = "#597366"; g.lineWidth = 4; g.lineCap = "round";
+    const n = wd >= CFG.DMG_DENT ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.1 + 0.4;
       g.beginPath();
-      g.ellipse(w * 0.62, h * 0.38, w * 0.12, h * 0.08, 0.4, 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(w * 0.5 + Math.cos(a) * w * 0.33, h * 0.5 + Math.sin(a) * h * 0.33);
+      g.lineTo(w * 0.5 + Math.cos(a + 0.35) * w * 0.45, h * 0.5 + Math.sin(a + 0.35) * h * 0.45);
+      g.stroke();
     }
     dmgWheelCache[which] = c;
     dmgWheelKey[which] = key;
@@ -1761,15 +1731,19 @@
     if (!car || !car.dmg || !car.dmg.bumperBody) return;
     const b = car.dmg.bumperBody;
     inBody(b, function () {
-      ctx.fillStyle = "#c9c3b6";
-      ctx.strokeStyle = "#6f6a62";
-      ctx.lineWidth = 0.03;
+      // 平面畫風：脫落的前保險桿用車身同色系，簡單描邊
+      ctx.fillStyle = "#e6a745";
+      ctx.strokeStyle = "#b9852f";
+      ctx.lineWidth = 0.022;
       ctx.beginPath();
-      ctx.rect(-0.22, -0.08, 0.44, 0.16);
+      ctx.moveTo(-0.22, -0.07); ctx.lineTo(0.17, -0.07);
+      ctx.quadraticCurveTo(0.22, -0.07, 0.22, -0.02);
+      ctx.lineTo(0.22, 0.07); ctx.lineTo(-0.22, 0.07);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#3c3a36";
-      ctx.fillRect(-0.20, -0.08, 0.40, 0.04);
+      ctx.fillStyle = "#d9a23f";
+      ctx.fillRect(-0.20, 0.03, 0.40, 0.035);
     });
   }
 
@@ -3074,7 +3048,7 @@
       if (!spriteOk(src)) return;
       const lit = getLitSprite(src, "body");
       drawSpriteYUp(getDamagedBodySprite(lit), SPRITE.body.ox, SPRITE.body.oy, SPRITE.body.w, SPRITE.body.h);
-      if (!fxIsLow() && dmgOverall() < 0.55) {
+      if (false && !fxIsLow() && dmgOverall() < 0.55) { // 平面畫風：不要車身高光掃過
         const sweep = ((tRun || 0) * 0.35) % 2.6 - 1.1;
         ctx.save();
         ctx.beginPath();
@@ -3098,7 +3072,7 @@
         ctx.restore();
         ctx.save();
         ctx.globalCompositeOperation = "destination-over";
-        ctx.fillStyle = "#1a222c";
+        ctx.fillStyle = "#426965";
         ctx.fillRect(SPRITE.roof.ox, SPRITE.roof.oy - SPRITE.roof.h * SPRITE.mPerPx, SPRITE.roof.w * SPRITE.mPerPx, SPRITE.roof.h * SPRITE.mPerPx);
         ctx.restore();
       }
@@ -3210,28 +3184,11 @@
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ang);
-    const rx = 1.42 * ppm, ry = 0.24 * ppm;
-    if (!fxIsLow()) {
-      ctx.fillStyle = "rgba(20,10,4," + (a * 0.45) + ")";
-      ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.35, ry * 1.7, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.fillStyle = "rgba(40,24,12," + a + ")";
+    const rx = 1.42 * ppm, ry = 0.2 * ppm;
+    // 平面畫風：單一平塗橢圓陰影
+    ctx.fillStyle = "rgba(60,70,40," + (0.22 * (1 - air)).toFixed(3) + ")";
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    if (air < 0.65) {
-      const ca = 0.34 * (1 - air);
-      [[wr, wrL], [wf, wfL]].forEach(function (pair) {
-        const p = pair[0], loc = pair[1];
-        const grounded = loc.y > -0.52;
-        if (!grounded) return;
-        ctx.save();
-        ctx.fillStyle = "rgba(30,16,8," + ca + ")";
-        ctx.beginPath();
-        ctx.ellipse(wx(p.x), wy(p.y - CFG.WHEEL_R * 0.92), 0.32 * ppm, 0.11 * ppm, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
   }
 
   function pushVfx(p) {
@@ -3357,6 +3314,7 @@
         life: 0.65 + Math.random() * 0.45,
         age: 0,
         r: 0.045 + Math.random() * 0.05,
+        carChip: true,
         tint: Math.random() > 0.45 ? "#c9a06a" : "#c45c36"
       });
     }
@@ -3398,10 +3356,17 @@
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(p.rot || 0);
-        const s = p.r * ppm * 2.2;
-        ctx.fillStyle = p.tint || "#c9a06a";
-        ctx.globalAlpha = 0.85 * u;
-        ctx.fillRect(-s * 0.5, -s * 0.3, s, s * 0.6);
+        const s = p.r * ppm * 1.8;
+        // 平面畫風：車身同色系的小平片，陶罐碎片維持陶土色；同類碎片只畫前幾片
+        let idx = 0;
+        for (let j = 0; j < i; j++) if (vfx[j].kind === "debris" && vfx[j].tint === p.tint) idx++;
+        const potShard = !p.carChip;
+        if (!potShard && idx >= 5) { ctx.restore(); continue; }
+        ctx.fillStyle = potShard ? (p.tint === "#7a2c14" ? "#a34722" : "#c45c36") : (idx % 2 ? "#d9a23f" : "#f3be59");
+        ctx.globalAlpha = u < 0.25 ? u * 4 : 1;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.5, -s * 0.2); ctx.lineTo(s * 0.1, -s * 0.4); ctx.lineTo(s * 0.5, s * 0.1); ctx.lineTo(-s * 0.2, s * 0.35);
+        ctx.closePath(); ctx.fill();
         ctx.restore();
         continue;
       }
@@ -3415,10 +3380,16 @@
         continue;
       }
       if (p.kind === "smoke") {
-        const rr = p.r * ppm * (0.9 + (1 - u) * 1.8);
+        // 平面畫風：只畫最新的 4 團小煙，不透明淺灰／奶油色，沒有大塊半透明煙
+        let newer = 0;
+        for (let j = i + 1; j < vfx.length; j++) if (vfx[j].kind === "smoke") newer++;
+        if (newer >= 4 || u < 0.15) continue;
+        const rr = Math.min(p.r, 0.2) * ppm * (0.8 + (1 - u) * 0.5);
         ctx.beginPath();
-        ctx.ellipse(cx, cy, rr * 1.25, rr * 0.9, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(" + (p.tint || "90,86,80") + "," + (0.55 * u) + ")";
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.arc(cx + rr * 0.8, cy + rr * 0.25, rr * 0.7, 0, Math.PI * 2);
+        ctx.arc(cx - rr * 0.75, cy + rr * 0.3, rr * 0.65, 0, Math.PI * 2);
+        ctx.fillStyle = newer % 2 ? "#e3e1d8" : "#f3efe2";
         ctx.fill();
         continue;
       }
