@@ -56,6 +56,71 @@
     return -CFG.WHEEL_Y + CFG.WHEEL_R + 0.12;
   }
 
+  // ---------- 平面側視小黃車（考照練習風格，2026-12-15） ----------
+  // 平面側視小黃車：畫在和原本精靈相同尺寸的 canvas 上（1124×433，像素 0.0026923 m），
+  // 讓既有的損傷處理（凹陷變形、刮痕、車頂斷裂、保險桿脫落）照樣套用。
+  function flatBodyCanvas() {
+    const c = document.createElement("canvas"); c.width = 1124; c.height = 433;
+    const g = c.getContext("2d");
+    const YEL = "#f3be59", YEL_D = "#d9a23f", GLASS = "#426965", GLASS_R = "#658a80";
+    function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    // 車身外框：小房車側影，車頭朝右
+    g.beginPath();
+    g.moveTo(22, 392);
+    g.lineTo(14, 262);
+    g.quadraticCurveTo(16, 214, 62, 204);      // 車尾
+    g.lineTo(214, 192);
+    g.quadraticCurveTo(262, 96, 352, 62);      // 後窗斜面
+    g.quadraticCurveTo(420, 30, 520, 28);      // 車頂
+    g.lineTo(612, 30);
+    g.quadraticCurveTo(700, 44, 778, 150);     // 前擋
+    g.lineTo(812, 184);
+    g.quadraticCurveTo(960, 190, 1056, 214);   // 引擎蓋
+    g.quadraticCurveTo(1108, 226, 1110, 276);
+    g.lineTo(1106, 372);
+    g.quadraticCurveTo(1102, 394, 1076, 394);
+    g.closePath();
+    g.fillStyle = YEL; g.fill();
+    // 車身下緣較深的一條（平面色塊）
+    g.save(); g.clip();
+    g.fillStyle = YEL_D; g.fillRect(0, 366, 1124, 90);
+    // 側窗
+    g.fillStyle = GLASS_R;
+    g.beginPath(); g.moveTo(262, 182); g.quadraticCurveTo(300, 104, 366, 80); g.lineTo(470, 76); g.lineTo(470, 182); g.closePath(); g.fill();
+    g.fillStyle = GLASS;
+    g.beginPath(); g.moveTo(492, 76); g.lineTo(606, 76); g.quadraticCurveTo(676, 86, 740, 182); g.lineTo(492, 182); g.closePath(); g.fill();
+    // 車門縫與門把
+    g.strokeStyle = "rgba(150,100,30,.55)"; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(481, 60); g.lineTo(481, 344); g.stroke();
+    g.fillStyle = "#b9852f"; rr(516, 206, 54, 14, 7); g.fill(); rr(372, 206, 54, 14, 7); g.fill();
+    // 頭燈、尾燈
+    g.fillStyle = "#fff8dd"; g.beginPath(); g.moveTo(1052, 222); g.quadraticCurveTo(1100, 228, 1102, 262); g.lineTo(1046, 262); g.closePath(); g.fill();
+    g.fillStyle = "#c4503c"; rr(16, 222, 40, 34, 8); g.fill();
+    g.restore();
+    // 輪拱（透明）
+    g.save(); g.globalCompositeOperation = "destination-out";
+    [244, 864].forEach(function (cx) { g.beginPath(); g.arc(cx, 367, 122, 0, Math.PI * 2); g.closePath(); g.fill(); });
+    g.restore();
+    return c;
+  }
+  function flatWheelCanvas() {
+    const c = document.createElement("canvas"); c.width = 220; c.height = 220;
+    const g = c.getContext("2d");
+    g.fillStyle = "#26383c"; g.beginPath(); g.arc(110, 110, 105, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#e9e3d2"; g.beginPath(); g.arc(110, 110, 56, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#9aa79c";
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; g.beginPath(); g.arc(110 + Math.cos(a) * 30, 110 + Math.sin(a) * 30, 8, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = "#597366"; g.beginPath(); g.arc(110, 110, 14, 0, Math.PI * 2); g.fill();
+    return c;
+  }
+  function flatRoofCanvas() {
+    const c = document.createElement("canvas"); c.width = 412; c.height = 52;
+    const g = c.getContext("2d");
+    g.fillStyle = "#f3be59";
+    g.beginPath(); g.moveTo(4, 40); g.quadraticCurveTo(30, 6, 120, 4); g.lineTo(300, 5); g.quadraticCurveTo(380, 10, 408, 44); g.lineTo(404, 50); g.lineTo(8, 50); g.closePath(); g.fill();
+    return c;
+  }
+
   // concept-03 精靈：車身朝右，單位為公尺；inBody 裡 y 朝上
   const SPRITE = {
     mPerPx: 0.0026923076923076926,
@@ -76,11 +141,11 @@
       left -= 1;
       if (left <= 0) spritesReady = true;
     }
-    keys.forEach(function (k) {
-      spriteImgs[k].onload = tick;
-      spriteImgs[k].onerror = tick;
-      spriteImgs[k].src = SPRITE[k].src;
-    });
+    // 改用程式畫的平面側視小黃車，尺寸與原精靈相同，損傷處理照舊
+    spriteImgs.body = flatBodyCanvas();
+    spriteImgs.wheel = flatWheelCanvas();
+    spriteImgs.roof = flatRoofCanvas();
+    keys.forEach(tick);
   })();
   function spriteOk(img) {
     if (!img) return false;
@@ -1530,113 +1595,85 @@
     }
   }
   function paintBodyDecals(g, w, h, d) {
-    function seedRnd(seed) {
-      let s0 = (seed >>> 0) || 1;
-      return function () { s0 = (s0 * 1664525 + 1013904223) >>> 0; return s0 / 4294967296; };
-    }
-    function strokes(x0, y0, x1, y1, amt, seed) {
-      if (amt < CFG.DMG_LIGHT) return;
-      const rnd = seedRnd(seed);
-      const t = Math.max(0, (amt - CFG.DMG_LIGHT) / (1 - CFG.DMG_LIGHT));
-      const n = 3 + Math.floor(t * 12);
-      g.save();
-      g.globalCompositeOperation = "source-atop";
-      // 先鋪一層髒污，讓刮痕在縮小後仍看得出；輕微時較淡
-      if (amt >= CFG.DMG_LIGHT) {
-        g.fillStyle = "rgba(32,24,16," + (0.06 + t * 0.26) + ")";
-        for (let i = 0; i < 2 + Math.floor(amt * 3); i++) {
-          const x = x0 + rnd() * (x1 - x0);
-          const y = y0 + rnd() * (y1 - y0);
-          g.beginPath();
-          g.ellipse(x, y, (x1 - x0) * (0.18 + rnd() * 0.22), (y1 - y0) * (0.12 + rnd() * 0.18), rnd() * 0.8, 0, Math.PI * 2);
-          g.fill();
-        }
-      }
-      g.strokeStyle = "rgba(18,12,8," + (0.34 + t * 0.5) + ")";
-      g.lineWidth = Math.max(7, w * 0.008) + amt * w * 0.01;
-      g.lineCap = "round";
+    // 平面畫風的損傷：凹陷＝幾塊深一點的黃色平面色塊；刮痕＝幾條細線；裂窗＝乾淨的細白裂線。不畫焦黑、髒污。
+    const DENT = "#d9a23f", LINE = "#a8742a";
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    function dents(list, amt) {
+      if (amt < CFG.DMG_DENT) return;
+      const n = amt >= CFG.DMG_HEAVY ? list.length : Math.max(1, list.length - 1);
+      g.fillStyle = DENT;
       for (let i = 0; i < n; i++) {
-        const x = x0 + rnd() * (x1 - x0);
-        const y = y0 + rnd() * (y1 - y0);
-        const a = (rnd() - 0.45) * 0.9;
-        const len = w * (0.05 + rnd() * (0.07 + amt * 0.08));
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len * 0.42);
+        const q = list[i];
+        g.beginPath(); g.moveTo(q[0][0] * w, q[0][1] * h);
+        for (let k = 1; k < q.length; k++) g.lineTo(q[k][0] * w, q[k][1] * h);
+        g.closePath(); g.fill();
+      }
+    }
+    function scratches(list, amt) {
+      if (amt < CFG.DMG_LIGHT) return;
+      const n = amt >= CFG.DMG_DENT ? list.length : Math.min(2, list.length);
+      g.strokeStyle = "#9c6a24"; g.lineWidth = 5; g.lineCap = "round";
+      for (let i = 0; i < n; i++) {
+        const q = list[i];
+        g.beginPath(); g.moveTo(q[0] * w, q[1] * h);
+        for (let k = 2; k < q.length; k += 2) g.lineTo(q[k] * w, q[k + 1] * h);
+        g.stroke();
+      }
+    }
+    // 精靈朝右：車頭在右側。凹陷色塊（固定位置，避免雜亂）
+    dents([[[0.80, 0.62], [1.00, 0.66], [0.96, 0.80], [0.84, 0.82]], [[0.72, 0.50], [0.80, 0.50], [0.78, 0.60], [0.71, 0.58]]], d.front);
+    dents([[[0.02, 0.56], [0.13, 0.54], [0.15, 0.70], [0.02, 0.72]], [[0.04, 0.76], [0.17, 0.78], [0.14, 0.86], [0.03, 0.85]]], d.rear);
+    dents([[[0.40, 0.56], [0.52, 0.54], [0.54, 0.66], [0.42, 0.68]], [[0.55, 0.70], [0.64, 0.68], [0.62, 0.78], [0.54, 0.79]]], d.side);
+    dents([[[0.36, 0.08], [0.50, 0.08], [0.48, 0.13], [0.37, 0.13]]], d.roof);
+    scratches([[0.80, 0.62, 0.95, 0.60], [0.84, 0.74, 0.97, 0.72], [0.76, 0.84, 0.90, 0.83]], d.front);
+    scratches([[0.04, 0.62, 0.18, 0.60], [0.05, 0.76, 0.20, 0.75], [0.06, 0.50, 0.16, 0.49]], d.rear);
+    scratches([[0.34, 0.78, 0.50, 0.77], [0.46, 0.84, 0.62, 0.83], [0.36, 0.52, 0.44, 0.51]], d.side);
+    scratches([[0.30, 0.10, 0.44, 0.10], [0.46, 0.12, 0.56, 0.12]], d.roof);
+    // 裂窗：前側窗（約 x 492–740、y 76–182）上的細白裂線
+    if (d.front >= 0.45 || d.roof >= 0.4) {
+      const amt = Math.max(d.front, d.roof);
+      const cx = w * 0.545, cy = h * 0.30;
+      g.save();
+      g.beginPath(); g.moveTo(492, 76); g.lineTo(606, 76); g.quadraticCurveTo(676, 86, 740, 182); g.lineTo(492, 182); g.closePath(); g.clip();
+      g.strokeStyle = "#f4fbf7"; g.lineWidth = 3.2; g.lineCap = "round"; g.lineJoin = "round";
+      const rays = [[-1, -0.35], [-0.55, -0.9], [0.35, -0.95], [0.95, -0.3], [0.8, 0.75], [-0.2, 1], [-0.95, 0.55]];
+      const n = amt >= CFG.DMG_HEAVY ? rays.length : 4;
+      for (let i = 0; i < n; i++) {
+        const r = rays[i], L = 46 + (i % 3) * 10;
+        g.beginPath(); g.moveTo(cx, cy);
+        g.lineTo(cx + r[0] * L * 0.55 + 4, cy + r[1] * L * 0.5 - 3);
+        g.lineTo(cx + r[0] * L, cy + r[1] * L * 0.9);
         g.stroke();
       }
       if (amt >= CFG.DMG_DENT) {
-        const dent = (amt - CFG.DMG_DENT) / (1 - CFG.DMG_DENT);
-        for (let i = 0; i < 2 + Math.floor(amt * 3); i++) {
-          const x = x0 + rnd() * (x1 - x0);
-          const y = y0 + rnd() * (y1 - y0);
-          const rx = w * (0.035 + rnd() * 0.05 + dent * 0.03);
-          const ry = h * (0.06 + rnd() * 0.08);
-          g.fillStyle = "rgba(12,8,6," + (0.22 + dent * 0.32) + ")";
-          g.beginPath();
-          g.ellipse(x, y, rx, ry, rnd() * 1.1, 0, Math.PI * 2);
-          g.fill();
-          g.strokeStyle = "rgba(8,6,4," + (0.35 + dent * 0.3) + ")";
-          g.lineWidth = Math.max(3, w * 0.004);
-          g.stroke();
-        }
-      }
-      g.restore();
-    }
-    // 精靈朝右：車頭在右側
-    strokes(w * 0.70, h * 0.38, w * 0.98, h * 0.92, d.front, 11);
-    strokes(w * 0.02, h * 0.28, w * 0.28, h * 0.88, d.rear, 29);
-    strokes(w * 0.30, h * 0.42, w * 0.68, h * 0.90, d.side, 47);
-    strokes(w * 0.22, h * 0.04, w * 0.58, h * 0.28, d.roof, 67);
-    if (d.front >= 0.45 || d.roof >= 0.4) {
-      const amt = Math.max(d.front, d.roof);
-      const rnd = seedRnd(91);
-      // 側窗中心大約在精靈中前上緣
-      const cx = w * 0.55, cy = h * 0.30;
-      g.save();
-      g.globalCompositeOperation = "source-atop";
-      g.fillStyle = "rgba(20,28,36," + (0.10 + amt * 0.16) + ")";
-      g.beginPath();
-      g.ellipse(cx, cy, w * 0.11, h * 0.16, -0.15, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = "rgba(230,236,240," + (0.55 + amt * 0.35) + ")";
-      g.lineWidth = Math.max(3, w * 0.0035);
-      g.lineCap = "round";
-      for (let i = 0; i < 7 + Math.floor(amt * 6); i++) {
-        const a = rnd() * Math.PI * 2;
-        const len = w * (0.04 + rnd() * 0.09);
         g.beginPath();
-        g.moveTo(cx, cy);
-        g.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len * 0.75);
-        g.stroke();
-        if (rnd() > 0.4) {
-          const mid = 0.35 + rnd() * 0.4;
-          const bx = cx + Math.cos(a) * len * mid, by = cy + Math.sin(a) * len * mid * 0.75;
-          const ba = a + (rnd() - 0.5) * 1.5;
-          g.beginPath();
-          g.moveTo(bx, by);
-          g.lineTo(bx + Math.cos(ba) * w * 0.03, by + Math.sin(ba) * h * 0.04);
-          g.stroke();
+        for (let i = 0; i < n; i++) {
+          const r = rays[i], L = (46 + (i % 3) * 10) * 0.55;
+          const x = cx + r[0] * L, y = cy + r[1] * L * 0.9;
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
         }
+        g.closePath(); g.stroke();
       }
       g.restore();
     }
+    g.restore();
     if (d.bumperOff) {
+      // 前保險桿脫落：切掉車頭下緣前段，露出平面的深黃色斷面（不塗黑）
       g.save();
       g.globalCompositeOperation = "destination-out";
       g.beginPath();
-      g.moveTo(w * 0.86, h * 0.55);
-      g.lineTo(w, h * 0.52);
+      g.moveTo(w * 0.955, h * 0.70);
+      g.lineTo(w, h * 0.68);
       g.lineTo(w, h);
-      g.lineTo(w * 0.78, h);
-      g.lineTo(w * 0.84, h * 0.72);
+      g.lineTo(w * 0.94, h);
       g.closePath();
       g.fill();
       g.restore();
       g.save();
       g.globalCompositeOperation = "source-atop";
-      g.fillStyle = "rgba(28,24,20,0.85)";
-      g.fillRect(w * 0.80, h * 0.58, w * 0.08, h * 0.42);
+      g.fillStyle = "#c8912f";
+      g.fillRect(w * 0.945, h * 0.69, w * 0.02, h * 0.31);
       g.restore();
     }
   }
@@ -1651,7 +1688,7 @@
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const g = c.getContext("2d");
-    const warp = !fxIsLow() && (d.front >= CFG.DMG_DENT || d.rear >= CFG.DMG_DENT);
+    const warp = false; // 平面畫風：不做切片變形，凹陷改畫平面色塊
     if (warp) warpBodySlices(g, base, w, h, d.front, d.rear);
     else g.drawImage(base, 0, 0);
     paintBodyDecals(g, w, h, d);
@@ -1671,22 +1708,20 @@
     c.width = w; c.height = h;
     const g = c.getContext("2d");
     g.drawImage(base, 0, 0);
+    // 平面畫風：輪胎損傷＝輪圈上幾道深色短痕，重度時輪圈變暗；不畫放射裂紋
     g.globalCompositeOperation = "source-atop";
-    g.strokeStyle = "rgba(230,230,230," + (0.25 + wd * 0.4) + ")";
-    g.lineWidth = 2;
-    const n = 3 + Math.floor(wd * 4);
-    for (let i = 0; i < n; i++) {
-      const a = i * 1.7 + wd;
-      g.beginPath();
-      g.moveTo(w * 0.5, h * 0.5);
-      g.lineTo(w * 0.5 + Math.cos(a) * w * 0.46, h * 0.5 + Math.sin(a) * h * 0.46);
-      g.stroke();
-    }
     if (wd >= CFG.DMG_HEAVY) {
-      g.fillStyle = "rgba(0,0,0,0.28)";
+      g.fillStyle = "#8d9790";
+      g.beginPath(); g.arc(w * 0.5, h * 0.5, w * 0.255, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = "#597366"; g.lineWidth = 4; g.lineCap = "round";
+    const n = wd >= CFG.DMG_DENT ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.1 + 0.4;
       g.beginPath();
-      g.ellipse(w * 0.62, h * 0.38, w * 0.12, h * 0.08, 0.4, 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(w * 0.5 + Math.cos(a) * w * 0.33, h * 0.5 + Math.sin(a) * h * 0.33);
+      g.lineTo(w * 0.5 + Math.cos(a + 0.35) * w * 0.45, h * 0.5 + Math.sin(a + 0.35) * h * 0.45);
+      g.stroke();
     }
     dmgWheelCache[which] = c;
     dmgWheelKey[which] = key;
@@ -1696,15 +1731,19 @@
     if (!car || !car.dmg || !car.dmg.bumperBody) return;
     const b = car.dmg.bumperBody;
     inBody(b, function () {
-      ctx.fillStyle = "#c9c3b6";
-      ctx.strokeStyle = "#6f6a62";
-      ctx.lineWidth = 0.03;
+      // 平面畫風：脫落的前保險桿用車身同色系，簡單描邊
+      ctx.fillStyle = "#e6a745";
+      ctx.strokeStyle = "#b9852f";
+      ctx.lineWidth = 0.022;
       ctx.beginPath();
-      ctx.rect(-0.22, -0.08, 0.44, 0.16);
+      ctx.moveTo(-0.22, -0.07); ctx.lineTo(0.17, -0.07);
+      ctx.quadraticCurveTo(0.22, -0.07, 0.22, -0.02);
+      ctx.lineTo(0.22, 0.07); ctx.lineTo(-0.22, 0.07);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#3c3a36";
-      ctx.fillRect(-0.20, -0.08, 0.40, 0.04);
+      ctx.fillStyle = "#d9a23f";
+      ctx.fillRect(-0.20, 0.03, 0.40, 0.035);
     });
   }
 
@@ -1991,61 +2030,27 @@
     ctx.closePath();
     ctx.save();
     ctx.clip();
-    // 先鋪最深的暖褐色，避免底部出現空洞或死黑塊
-    ctx.fillStyle = "#3c2618";
+    // 平面土層：平塗色塊，沒有紋理、描邊與埋藏細節
+    const night = nightOn();
+    ctx.fillStyle = night ? "#6e5440" : "#8f6848";
     ctx.fillRect(-8, -8, viewW + 16, viewH + 64);
-    const bands = fxIsLow()
-      ? [
-          { d0: 0, d1: 0.3, c0: "#e2c388", c1: "#d0a45c" },
-          { d0: 0.3, d1: 1.2, c0: "#c08a48", c1: "#8d552e" },
-          { d0: 1.2, d1: 3.2, c0: "#7a4a28", c1: "#5c3420" },
-          { d0: 3.2, d1: 6.5, c0: "#52301c", c1: "#422818" },
-          { d0: 6.5, d1: 80, c0: "#3f2618", c1: "#332014" }
-        ]
-      : [
-          { d0: 0, d1: 0.22, c0: "#ecd39a", c1: "#dcb56a" },
-          { d0: 0.22, d1: 0.62, c0: "#d6a45c", c1: "#c08644" },
-          { d0: 0.62, d1: 1.15, c0: "#b47c40", c1: "#9a632f" },
-          { d0: 1.15, d1: 1.85, c0: "#966034", c1: "#7e4c28" },
-          { d0: 1.85, d1: 2.7, c0: "#8a552e", c1: "#704226" },
-          { d0: 2.7, d1: 3.7, c0: "#7a4a28", c1: "#643c20" },
-          { d0: 3.7, d1: 5.0, c0: "#6b3e24", c1: "#57321c" },
-          { d0: 5.0, d1: 6.5, c0: "#5c3420", c1: "#4c2c1c" },
-          { d0: 6.5, d1: 8.4, c0: "#522e1c", c1: "#452818" },
-          { d0: 8.4, d1: 10.8, c0: "#4a2a1a", c1: "#3f2418" },
-          { d0: 10.8, d1: 80, c0: "#3f2418", c1: "#332016" }
-        ];
+    const bands = [
+      { d0: 0, d1: 0.34, c: night ? "#9a7b5a" : "#b08a60" },
+      { d0: 0.34, d1: 1.5, c: night ? "#806249" : "#a07a52" },
+      { d0: 1.5, d1: 80, c: night ? "#6e5440" : "#8f6848" }
+    ];
     for (let i = 0; i < bands.length; i++) {
-      const b = bands[i];
-      const top = offsetSurface(pts, function (x) { return wobbleDepth(x, b.d0, i); });
-      const cap = b.d1 >= 40 ? 24 : b.d1;
-      const bot = offsetSurface(pts, function (x) { return wobbleDepth(x, cap, i + 1); });
-      if (b.d1 >= 40) {
-        for (let k = 0; k < bot.length; k++) bot[k].y = Math.max(bot[k].y, bottom);
-      }
-      fillBand(top, bot, b.c0, b.c1);
-      if (!fxIsLow() && i > 0) {
-        ctx.beginPath();
-        tracePoly(top);
-        ctx.strokeStyle = "rgba(48,24,10,0.36)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(220,180,110,0.12)";
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
+      const bd = bands[i];
+      const top = offsetSurface(pts, function () { return bd.d0; });
+      const bot = offsetSurface(pts, function () { return bd.d1; });
+      if (bd.d1 >= 40) for (let k = 0; k < bot.length; k++) bot[k].y = Math.max(bot[k].y, bottom);
+      ctx.beginPath();
+      tracePoly(top);
+      for (let k = bot.length - 1; k >= 0; k--) ctx.lineTo(bot[k].x, bot[k].y);
+      ctx.closePath();
+      ctx.fillStyle = bd.c;
+      ctx.fill();
     }
-    applyDirtPattern(fxIsLow() ? 0.18 : 0.32);
-    // 草唇下方的環境遮蔽，沿地表走
-    const aoTop = offsetSurface(pts, function () { return 0; });
-    const aoBot = offsetSurface(pts, function (x) { return 0.16 + hash01((x * 9) | 0) * 0.08; });
-    ctx.beginPath();
-    tracePoly(aoTop);
-    for (let i = aoBot.length - 1; i >= 0; i--) ctx.lineTo(aoBot[i].x, aoBot[i].y);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(40,22,10,0.32)";
-    ctx.fill();
-    if (!fxIsLow()) drawBuriedDetails(pts);
     ctx.restore();
   }
   function drawBuriedDetails(pts) {
@@ -2152,30 +2157,14 @@
       if (!pts || pts.length < 2) continue;
       fillContourSection(pts);
       if (surface === "ice" || surface === "wet") {
-        ctx.beginPath();
-        for (let k = 0; k < pts.length; k++) {
-          const x = wx(pts[k].x), y = wy(pts[k].y) - 1;
-          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = surface === "ice" ? "rgba(190,230,255,0.92)" : "rgba(70,110,140,0.55)";
-        ctx.lineWidth = surface === "ice" ? 10 : 8;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke();
+        // 冰面／濕地表面帶同樣從物理地面線往下畫，上緣＝輪子接觸線
+        fillSurfaceBand(pts, surface === "ice" ? "rgba(190,230,255,0.92)" : "rgba(70,110,140,0.55)", surface === "ice" ? 10 : 8);
         if (surface === "ice" && !fxIsLow()) {
-          ctx.strokeStyle = "rgba(255,255,255,0.55)";
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          fillSurfaceBand(pts, "rgba(255,255,255,0.55)", 3);
         }
       } else {
-        strokeGrassEdge(function () {
-          ctx.beginPath();
-          for (let k = 0; k < pts.length; k++) {
-            const x = wx(pts[k].x), y = wy(pts[k].y) - 2;
-            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-        });
-        strokeGrassBlades(pts);
+        fillSurfaceBand(pts);
+        // 平面畫風：不畫草葉
       }
     }
   }
@@ -2188,35 +2177,23 @@
       pts.push({ x: x, y: (viewH * camAy - y0) / ppm + camY + Math.sin(i * 0.7) * 0.25 });
     }
     fillContourSection(pts);
-    strokeGrassEdge(function () {
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        const x = wx(pts[i].x), y = wy(pts[i].y) - 2;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-    });
+    fillSurfaceBand(pts);
   }
-  function strokeGrassEdge(drawTop) {
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(20,10,4,0.55)";
-    ctx.lineWidth = 16;
-    drawTop(); ctx.stroke();
-    ctx.strokeStyle = "#6a3c1c";
-    ctx.lineWidth = 11;
-    drawTop(); ctx.stroke();
-    ctx.strokeStyle = "#3f6a1c";
-    ctx.lineWidth = 9;
-    drawTop(); ctx.stroke();
-    ctx.strokeStyle = "#5f8f2c";
-    ctx.lineWidth = 6.2;
-    drawTop(); ctx.stroke();
-    ctx.strokeStyle = "#9ccc58";
-    ctx.lineWidth = 3.2;
-    drawTop(); ctx.stroke();
-    ctx.strokeStyle = "rgba(236,255,190,0.7)";
-    ctx.lineWidth = 1.35;
-    drawTop(); ctx.stroke();
+  // 平面畫風的地表：綠色表面帶的「上緣」就是物理地面線（輪子接觸的位置），
+  // 帶子往下畫，跟著地形多邊形的上緣走（平地、斜坡、起伏都一樣）。
+  // 舊畫法是以地面線上方 2px 為中心、寬 9px 的描邊，上緣比地面高約 6.5px，看起來像浮在路面上方的草帶。
+  const SURFACE_BAND_PX = 9;
+  function fillSurfaceBand(pts, color, px) {
+    if (!pts || pts.length < 2) return;
+    const depth = (px || SURFACE_BAND_PX) / ppm;
+    const top = offsetSurface(pts, function () { return 0; });
+    const bot = offsetSurface(pts, function () { return depth; });
+    ctx.beginPath();
+    tracePoly(top);
+    for (let k = bot.length - 1; k >= 0; k--) ctx.lineTo(bot[k].x, bot[k].y);
+    ctx.closePath();
+    ctx.fillStyle = color || (nightOn() ? "#b4d68c" : "#8fb073");
+    ctx.fill();
   }
   function strokeGrassBlades(pts) {
     if (fxIsLow() || !pts || pts.length < 2) return;
@@ -2245,6 +2222,7 @@
     ctx.restore();
   }
   function getLitSprite(img, kind) {
+    return img; // 平面畫風：不加高光
     if (!spriteOk(img) || fxIsLow()) return img;
     if (kind === "body" && litBody && litBody._src === img) return litBody;
     if (kind === "wheel" && litWheel && litWheel._src === img) return litWheel;
@@ -2933,55 +2911,56 @@
     ctx.fillStyle = ng;
     ctx.fill();
   }
+  // 夜路：平面夜色（較亮的藏青天空、平面月亮、亮一點的地表帶），不加整片暗幕
+  function nightOn() { return !!(world && level && level.night); }
+  function drawFlatHills(horizon) {
+    // 兩層平面遠山，隨鏡頭緩慢平移
+    const night = nightOn();
+    const layers = [
+      { c: night ? "#45658a" : "#c3d6bd", h: Math.min(viewH * 0.20, 150), par: 0.08, wl: 520, ph: 0.0 },
+      { c: night ? "#557698" : "#a9c69c", h: Math.min(viewH * 0.12, 96), par: 0.2, wl: 360, ph: 1.7 }
+    ];
+    layers.forEach(function (L) {
+      const off = camX * ppm * L.par;
+      ctx.fillStyle = L.c;
+      ctx.beginPath();
+      ctx.moveTo(-4, horizon + 4);
+      for (let x = -4; x <= viewW + 4; x += 8) {
+        const t = (x + off) / L.wl;
+        const y = horizon + 2 - L.h * (0.55 + 0.45 * Math.sin(t * Math.PI * 2 + L.ph)) * (0.8 + 0.2 * Math.sin(t * 3.1));
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(viewW + 4, horizon + 4);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
   function drawSky() {
     const horizon = meta ? wy(0) : viewH * 0.62;
-    const g = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, viewH * 0.7));
-    g.addColorStop(0, palette.skyTop);
-    g.addColorStop(0.38, "#b7d4ee");
-    g.addColorStop(0.62, palette.skyMid);
-    g.addColorStop(1, palette.skyHorizon);
-    ctx.fillStyle = g;
+    const g = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, viewH * 0.62));
+    const night = nightOn();
+    g.addColorStop(0, night ? "#2e4a72" : "#83c7da");
+    g.addColorStop(1, night ? "#6a87a8" : "#eff1ce");
+    ctx.fillStyle = night ? "#6a87a8" : "#eff1ce";
     ctx.fillRect(0, 0, viewW, viewH);
-    if (spriteOk(bgImgs.sky)) {
-      const skyH = Math.max(horizon + 28, viewH * 0.82);
-      drawCoverBg(bgImgs.sky, skyH, skyH, 0.012, 1);
-    } else {
-      drawSunAndRays(horizon);
-    }
-    if (spriteOk(bgImgs.far)) {
-      const fh = Math.max(110, Math.min(viewH * 0.36, 240));
-      drawTiledBg(bgImgs.far, horizon + fh * 0.1, fh, 0.1, 1);
-    } else {
-      ctx.fillStyle = "rgba(130,110,150,0.28)";
-      ctx.beginPath();
-      ctx.moveTo(0, horizon);
-      for (let i = 0; i <= 10; i++) {
-        const xx = (i / 10) * viewW;
-        const yy = horizon - 70 - Math.abs(Math.sin(i * 1.1 + camX * 0.015)) * 80;
-        ctx.lineTo(xx, yy);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, viewW, Math.max(horizon, viewH * 0.62));
+    if (night) {
+      // 平面月亮與幾顆星，位置固定在畫面上
+      const mx = viewW * 0.8, my = Math.max(70, viewH * 0.2), mr = Math.max(16, Math.min(viewW, viewH) * 0.05);
+      ctx.fillStyle = "#f6efcc";
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e2dab4";
+      ctx.beginPath(); ctx.arc(mx - mr * 0.3, my + mr * 0.15, mr * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + mr * 0.25, my - mr * 0.3, mr * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#dfe7f2";
+      for (let i = 0; i < 14; i++) {
+        const sx = hash01(i * 7 + 3) * viewW, sy = hash01(i * 11 + 5) * Math.max(40, horizon * 0.55);
+        ctx.fillRect(sx, sy, 2, 2);
       }
-      ctx.lineTo(viewW, horizon); ctx.closePath(); ctx.fill();
     }
-    if (!fxIsLow()) {
-      const hg = ctx.createLinearGradient(0, horizon - 160, 0, horizon + 10);
-      hg.addColorStop(0, "rgba(246,208,154,0.08)");
-      hg.addColorStop(0.55, "rgba(246,208,154,0.28)");
-      hg.addColorStop(1, "rgba(246,208,154,0)");
-      ctx.fillStyle = hg;
-      ctx.fillRect(0, horizon - 160, viewW, 180);
-    }
-    if (spriteOk(bgImgs.mid)) {
-      const mh = Math.max(90, Math.min(viewH * 0.28, 200));
-      drawTiledBg(bgImgs.mid, horizon + 6, mh, 0.26, 1);
-    }
-    if (spriteOk(bgImgs.near) && !fxIsLow()) {
-      const nh = Math.max(70, Math.min(viewH * 0.2, 150));
-      drawTiledBg(bgImgs.near, horizon + 16, nh, 0.48, 1);
-    } else if (!fxIsLow()) {
-      drawNearHills(horizon);
-    }
+    drawFlatHills(horizon);
   }
-
 
   function inBody(body, fn) {
     if (!body) return;
@@ -3075,7 +3054,7 @@
       if (!spriteOk(src)) return;
       const lit = getLitSprite(src, "body");
       drawSpriteYUp(getDamagedBodySprite(lit), SPRITE.body.ox, SPRITE.body.oy, SPRITE.body.w, SPRITE.body.h);
-      if (!fxIsLow() && dmgOverall() < 0.55) {
+      if (false && !fxIsLow() && dmgOverall() < 0.55) { // 平面畫風：不要車身高光掃過
         const sweep = ((tRun || 0) * 0.35) % 2.6 - 1.1;
         ctx.save();
         ctx.beginPath();
@@ -3099,7 +3078,7 @@
         ctx.restore();
         ctx.save();
         ctx.globalCompositeOperation = "destination-over";
-        ctx.fillStyle = "#1a222c";
+        ctx.fillStyle = "#426965";
         ctx.fillRect(SPRITE.roof.ox, SPRITE.roof.oy - SPRITE.roof.h * SPRITE.mPerPx, SPRITE.roof.w * SPRITE.mPerPx, SPRITE.roof.h * SPRITE.mPerPx);
         ctx.restore();
       }
@@ -3125,12 +3104,6 @@
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0 + 0.01);
       ctx.fillStyle = "#c4a06a";
       ctx.fillRect(x0 + 0.015, y1 - 0.018, x1 - x0 - 0.03, 0.018);
-      ctx.strokeStyle = "rgba(40,24,12,0.5)";
-      ctx.lineWidth = 0.012;
-      for (let i = 1; i < 4; i++) {
-        const x = x0 + (x1 - x0) * (i / 4);
-        ctx.beginPath(); ctx.moveTo(x, y0 + 0.01); ctx.lineTo(x, y1); ctx.stroke();
-      }
       const wy0 = b.floorTop, wy1 = b.floorTop + b.wallH;
       ctx.fillStyle = "#8a6238";
       ctx.fillRect(x0, wy0, b.wallT * 2.1, wy1 - wy0);
@@ -3179,15 +3152,8 @@
       ctx.quadraticCurveTo(0.16, 0.14, 0.18, 0.06);
       ctx.quadraticCurveTo(0.20, -0.04, 0.11, -0.18);
       ctx.closePath();
-      const g = ctx.createLinearGradient(-0.16, 0.16, 0.18, -0.18);
-      g.addColorStop(0, "#e08a58");
-      g.addColorStop(0.45, "#c45c36");
-      g.addColorStop(1, "#7a2c14");
-      ctx.fillStyle = g;
+      ctx.fillStyle = "#c45c36"; // 平面畫風：平塗、不描邊
       ctx.fill();
-      ctx.strokeStyle = "#5a200e";
-      ctx.lineWidth = 0.025;
-      ctx.stroke();
       // 罐口
       ctx.beginPath();
       ctx.ellipse(0, 0.16, 0.11, 0.045, 0, 0, Math.PI * 2);
@@ -3203,10 +3169,6 @@
       ctx.beginPath();
       ctx.ellipse(0, 0.02, 0.185, 0.05, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(-0.06, 0.08, 0.035, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,220,190,0.3)";
-      ctx.fill();
     });
   }
 
@@ -3222,34 +3184,37 @@
     const air = Math.max(0, Math.min(1, (-0.50 - droop) / 0.35));
     const a = 0.42 * (1 - air);
     if (a < 0.03) return;
-    const mx = (wr.x + wf.x) * 0.5, my = Math.min(wr.y, wf.y) - CFG.WHEEL_R * 0.15;
+    // 平面畫風：接觸陰影放在兩個輪子接地面的中點（沿輪軸法線往下一個輪半徑），直接落在地表上
+    let nx = -(wf.y - wr.y), ny = wf.x - wr.x;
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl; ny /= nl;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    const mx = (wr.x + wf.x) * 0.5 + nx * CFG.WHEEL_R, my = (wr.y + wf.y) * 0.5 + ny * CFG.WHEEL_R;
     const sx = wx(mx), sy = wy(my);
     const ang = -car.chassis.getAngle();
     ctx.save();
+    // 陰影只畫在地表上（裁切到地形多邊形內），不會在輪子旁邊的背景上浮出一塊灰橢圓
+    if (meta && meta.paths && meta.paths.length) {
+      const bottom = viewH + 48;
+      ctx.beginPath();
+      for (let i = 0; i < meta.paths.length; i++) {
+        const pts = pathPts(meta.paths[i]);
+        if (!pts || pts.length < 2) continue;
+        ctx.moveTo(wx(pts[0].x), wy(pts[0].y));
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(wx(pts[k].x), wy(pts[k].y));
+        ctx.lineTo(wx(pts[pts.length - 1].x), bottom);
+        ctx.lineTo(wx(pts[0].x), bottom);
+        ctx.closePath();
+      }
+      ctx.clip();
+    }
     ctx.translate(sx, sy);
     ctx.rotate(ang);
-    const rx = 1.42 * ppm, ry = 0.24 * ppm;
-    if (!fxIsLow()) {
-      ctx.fillStyle = "rgba(20,10,4," + (a * 0.45) + ")";
-      ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.35, ry * 1.7, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.fillStyle = "rgba(40,24,12," + a + ")";
+    const rx = 1.42 * ppm, ry = 0.2 * ppm;
+    // 平面畫風：單一平塗橢圓陰影
+    ctx.fillStyle = "rgba(60,70,40," + (0.22 * (1 - air)).toFixed(3) + ")";
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    if (air < 0.65) {
-      const ca = 0.34 * (1 - air);
-      [[wr, wrL], [wf, wfL]].forEach(function (pair) {
-        const p = pair[0], loc = pair[1];
-        const grounded = loc.y > -0.52;
-        if (!grounded) return;
-        ctx.save();
-        ctx.fillStyle = "rgba(30,16,8," + ca + ")";
-        ctx.beginPath();
-        ctx.ellipse(wx(p.x), wy(p.y - CFG.WHEEL_R * 0.92), 0.32 * ppm, 0.11 * ppm, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
   }
 
   function pushVfx(p) {
@@ -3375,6 +3340,7 @@
         life: 0.65 + Math.random() * 0.45,
         age: 0,
         r: 0.045 + Math.random() * 0.05,
+        carChip: true,
         tint: Math.random() > 0.45 ? "#c9a06a" : "#c45c36"
       });
     }
@@ -3416,10 +3382,17 @@
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(p.rot || 0);
-        const s = p.r * ppm * 2.2;
-        ctx.fillStyle = p.tint || "#c9a06a";
-        ctx.globalAlpha = 0.85 * u;
-        ctx.fillRect(-s * 0.5, -s * 0.3, s, s * 0.6);
+        const s = p.r * ppm * 1.8;
+        // 平面畫風：車身同色系的小平片，陶罐碎片維持陶土色；同類碎片只畫前幾片
+        let idx = 0;
+        for (let j = 0; j < i; j++) if (vfx[j].kind === "debris" && vfx[j].tint === p.tint) idx++;
+        const potShard = !p.carChip;
+        if (!potShard && idx >= 5) { ctx.restore(); continue; }
+        ctx.fillStyle = potShard ? (p.tint === "#7a2c14" ? "#a34722" : "#c45c36") : (idx % 2 ? "#d9a23f" : "#f3be59");
+        ctx.globalAlpha = u < 0.25 ? u * 4 : 1;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.5, -s * 0.2); ctx.lineTo(s * 0.1, -s * 0.4); ctx.lineTo(s * 0.5, s * 0.1); ctx.lineTo(-s * 0.2, s * 0.35);
+        ctx.closePath(); ctx.fill();
         ctx.restore();
         continue;
       }
@@ -3433,10 +3406,16 @@
         continue;
       }
       if (p.kind === "smoke") {
-        const rr = p.r * ppm * (0.9 + (1 - u) * 1.8);
+        // 平面畫風：只畫最新的 4 團小煙，不透明淺灰／奶油色，沒有大塊半透明煙
+        let newer = 0;
+        for (let j = i + 1; j < vfx.length; j++) if (vfx[j].kind === "smoke") newer++;
+        if (newer >= 4 || u < 0.15) continue;
+        const rr = Math.min(p.r, 0.2) * ppm * (0.8 + (1 - u) * 0.5);
         ctx.beginPath();
-        ctx.ellipse(cx, cy, rr * 1.25, rr * 0.9, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(" + (p.tint || "90,86,80") + "," + (0.55 * u) + ")";
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.arc(cx + rr * 0.8, cy + rr * 0.25, rr * 0.7, 0, Math.PI * 2);
+        ctx.arc(cx - rr * 0.75, cy + rr * 0.3, rr * 0.65, 0, Math.PI * 2);
+        ctx.fillStyle = newer % 2 ? "#e3e1d8" : "#f3efe2";
         ctx.fill();
         continue;
       }
@@ -3515,6 +3494,7 @@
     ctx.restore();
   }
   function drawVignette() {
+    return; // 平面畫風：不要暗角
     if (fxIsLow()) return;
     const key = Math.round(viewW) + "x" + Math.round(viewH);
     if (vignetteKey !== key || !vignetteCanvas) {
@@ -3543,6 +3523,7 @@
     ctx.fillRect(0, 0, viewW, viewH);
   }
   function drawBloom() {
+    return; // 平面畫風：不要光暈
     if (fxIsLow()) return;
     const horizon = meta ? wy(0) : viewH * 0.62;
     const sx = viewW * 0.82, sy = Math.max(36, horizon * 0.22);
@@ -3638,20 +3619,12 @@
       if (isGround) {
         ctx.save();
         ctx.clip();
-        const g = ctx.createLinearGradient(0, 0, 0, viewH);
-        g.addColorStop(0, "#d6a45c");
-        g.addColorStop(0.45, "#8a552e");
-        g.addColorStop(1, "#4a2c1a");
-        ctx.fillStyle = g;
+        ctx.fillStyle = "#a07a52";
         ctx.fillRect(0, 0, viewW, viewH);
-        applyDirtPattern(0.22);
         ctx.restore();
-        ctx.strokeStyle = "rgba(90,58,28,0.4)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
       } else {
         ctx.fill();
-        ctx.stroke();
+        // 平面畫風：不描邊
       }
     }
   }
@@ -3754,13 +3727,10 @@
       ctx.fillStyle = "#ffe7a0";
       ctx.beginPath(); ctx.arc(0, -48, 5, 0, Math.PI * 2); ctx.fill();
     } else if (kind === "sign") {
-      ctx.fillStyle = "#5a3a22";
+      ctx.fillStyle = "#7d5a3c";
       ctx.fillRect(-2, -34, 4, 34);
-      ctx.fillStyle = "#c9a06a";
+      ctx.fillStyle = "#decdaf";
       ctx.fillRect(-16, -48, 32, 18);
-      ctx.strokeStyle = "#5a3a22";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-16, -48, 32, 18);
       ctx.beginPath();
       ctx.moveTo(-6, -39); ctx.lineTo(6, -39); ctx.lineTo(2, -43);
       ctx.moveTo(6, -39); ctx.lineTo(2, -35);
@@ -3797,7 +3767,7 @@
           const kind = kinds[((h * 80) | 0) % kinds.length];
           const sc = 0.85 + hash01(((x * 7) | 0) + 3) * 0.45;
           const img = propImgs[kind];
-          if (spriteOk(img)) {
+          if (false && spriteOk(img)) { // 平面畫風：一律用平面色塊道具
             const ih = img.naturalHeight || img.height;
             const iw = img.naturalWidth || img.width;
             const ph = (kind === "bush" || kind === "fence" ? 0.85 : 2.15) * sc * ppm;
@@ -3811,50 +3781,33 @@
     }
   }
   function drawNightOverlay() {
+    // 平面畫風夜路：不蓋整片暗幕，只畫一道平面車頭燈光錐
     if (!level || !level.night || !car) return;
     const p = car.chassis.getPosition();
     const ang = car.chassis.getAngle();
-    const cx = wx(p.x), cy = wy(p.y);
-    ctx.save();
-    ctx.fillStyle = "rgba(6,10,22,0.58)";
-    ctx.fillRect(-40, -40, viewW + 80, viewH + 80);
-    ctx.globalCompositeOperation = "destination-out";
-    const beam = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(viewW, viewH) * 0.55);
-    beam.addColorStop(0, "rgba(0,0,0,0.92)");
-    beam.addColorStop(0.35, "rgba(0,0,0,0.45)");
-    beam.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(viewW, viewH) * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-    // 車頭燈錐
     const dir = car.chassis.getLinearVelocity().x < -0.6 ? Math.PI + ang : ang;
-    ctx.translate(cx, cy);
+    const back = dir !== ang;
+    const lx = back ? -1.45 : 1.45, ly = 0.18;
+    const c = Math.cos(ang), sn = Math.sin(ang);
+    const hx = p.x + lx * c - ly * sn, hy = p.y + lx * sn + ly * c;
+    const len = 4.2 * ppm, spread = 1.1 * ppm;
+    ctx.save();
+    ctx.translate(wx(hx), wy(hy));
     ctx.rotate(-dir);
-    const cone = ctx.createLinearGradient(0, 0, 280, 0);
-    cone.addColorStop(0, "rgba(0,0,0,0.55)");
-    cone.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = cone;
+    ctx.fillStyle = "rgba(255,236,160,0.30)";
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(300, -78);
-    ctx.lineTo(300, 78);
+    ctx.moveTo(0, -2);
+    ctx.lineTo(len, -spread * 0.55);
+    ctx.lineTo(len, spread);
+    ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-    // 暖色頭燈光暈（在暗幕之後加回一層）
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 90);
-    glow.addColorStop(0, "rgba(255,230,170,0.18)");
-    glow.addColorStop(1, "rgba(255,200,80,0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = "#fff3c4";
+    ctx.beginPath(); ctx.arc(0, 1, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   function drawForeground() {
+    return; // 平面畫風：不要前景草影
     if (fxIsLow()) return;
     const shift = -(((camX * ppm * 1.12) % 260) + 260) % 260;
     ctx.beginPath();
@@ -4141,6 +4094,7 @@
     el.hint.classList.remove("on");
     const r = result;
     el.resultTitle.textContent = "這次過了 " + r.score + " 段";
+    document.getElementById("resultStars").textContent = "";
     const body = el.resultBody;
     body.replaceChildren();
     body.append(mk("small", mode === "daily" ? "每日挑戰　" + r.date.slice(5).replace("-", "/") : "無限模式"));
@@ -4153,7 +4107,7 @@
     const retry = document.getElementById("btnRetry");
     retry.textContent = "馬上再出發";
     retry.classList.remove("ghost");
-    document.getElementById("btnMenu").classList.remove("ghost");
+    document.getElementById("btnMenu").classList.add("ghost"); // 只留一個主要按鈕：馬上再出發
     el.hudSub.textContent = "已過 " + r.score + " 段";
     syncPauseBtn();
   }
@@ -4467,6 +4421,7 @@
       const ov = r.dmg ? r.dmg.overall : 0;
       check("ok", ov >= 0.25 ? "車身有擦痕，零件都還在" : "車身零件都在");
     } else check("no", "掉了 " + r.broken + " 件零件");
+    document.getElementById("resultStars").textContent = r.ok ? starText(r.stars) : "";
     if (r.ok) check("info", "用時 " + r.time.toFixed(2) + " 秒　" + starText(r.stars) + "（★★★ 需 " + level.par3 + " 秒內且零件都在）");
     body.append(checks);
     const hasNext = r.ok && level.id < LEVELS.length;
