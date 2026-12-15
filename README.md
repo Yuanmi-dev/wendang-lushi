@@ -69,3 +69,20 @@
 要換成正式 AdSense 時：申請並通過 AdSense／H5 遊戲廣告、取得 `ca-pub-` 編號，填入 `CFG.ADS_CLIENT`，將 `ADS_ENABLED` 設為 `true`，並在確定可投放後把 `ADS_TEST_MODE` 改為 `false`（同時不要再輸出 `data-adbreak-test="on"`）。網域要加到 AdSense 網站，且廣告標籤必須與遊戲在同一份文件（若用 iframe 包住遊戲，標籤要放在 iframe 內，並加上 `allow="autoplay"`）。
 
 驗證紀錄見 `run-log.md`。
+
+## 與考照練習場分開（2026-12-15）
+
+- 考照練習場已搬到獨立網站 https://yuanmi-dev.github.io/kaozhao-lianxi/ （儲存庫 `Yuanmi-dev/kaozhao-lianxi`）。
+- `license/index.html` 現在只是轉址頁：meta refresh 加上 JavaScript，查詢字串與 # 後面的內容會一起帶過去。原本 `license/` 裡的題庫與程式已移到新儲存庫。
+- 穩當路試回到自己的駕駛玩法：18 關（操作教學 3 關＋自由挑戰 15 關），不再有筆試原題、考照題號對應與考照連結。外觀沿用 12/11 的米色樣式，引導流程（單一開始按鈕、可略過的操作說明、失敗後立刻重試）保留。
+- 設計規格：`docs/wendang-design-spec.md`。
+
+## 無限模式與每日挑戰
+
+破完第 18 關後解鎖；未解鎖時兩張卡片是灰色，並寫「破完 18 關解鎖」。第 18 關過關後，結算畫面的主要按鈕是「挑戰無限模式」。
+
+- 一次挑戰是一連串隨機路段，每段結尾是旗門，停穩就自動接下一段，失敗這次就結束。成績是通過的段數。
+- 難度 d = min(1, n/12)：地形數量 1→5、坡更陡、缺口更寬、旗門區 6.4→4.6，後面加入蹺板、結冰、木橋、定時閘門、活動棧橋、陶罐與夜路。
+- 無限模式的最佳段數存在本機。每日挑戰的路段由台北日期產生，同一天所有人相同，記錄今天最佳與連續天數。
+- 舊存檔（`wendangLushi.v1`、`wendangLushi.intro`）照常讀取。
+- 測試：`__WENDANG__.startEndless()`、`startDaily()`、`beatRun(kind, {driver, seed, date, cap})`、`dailyHash(date)`、`setToday(d)`。

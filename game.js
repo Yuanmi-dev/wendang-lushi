@@ -145,10 +145,12 @@
         stars: s.stars || {},
         bestTime: s.bestTime || {},
         unlocked: s.unlocked || 1,
-        muted: !!s.muted
+        muted: !!s.muted,
+        endless: Object.assign({ best: 0, runs: 0 }, s.endless || {}),
+        daily: Object.assign({ date: "", best: 0, last: "", streak: 0, maxStreak: 0, runs: 0 }, s.daily || {})
       };
     } catch (e) {
-      return { stars: {}, bestTime: {}, unlocked: 1, muted: false };
+      return { stars: {}, bestTime: {}, unlocked: 1, muted: false, endless: { best: 0, runs: 0 }, daily: { date: "", best: 0, last: "", streak: 0, maxStreak: 0, runs: 0 } };
     }
   }
   function saveStore() {
@@ -2302,7 +2304,7 @@
 
   function setupLevel(id, opts) {
     opts = opts || {};
-    level = levelById(id);
+    level = (id && typeof id === "object") ? id : levelById(id);
     if (world) { /* drop refs; new world replaces */ }
     world = new pl.World({ gravity: { x: 0, y: -CFG.GRAVITY } });
     const b = makeBuilder(world);
@@ -2424,7 +2426,14 @@
   }
 
   function finishRun(ok, reason) {
-    if (st === "result") return;
+    if (st === "result" || st === "stageclear") return;
+    if (mode !== "level") {
+      const cargoOk = !level.cargo || !cargoLost;
+      if (ok && !cargoOk) { ok = false; reason = cargoFailReason || "陶罐掉了"; }
+      if (ok && car && car.dmg && car.dmg.wrecked) { ok = false; reason = wreckReason || "車子報廢了"; }
+      finishStage(ok, reason || (ok ? "停穩了" : "失敗"));
+      return;
+    }
     const cargoOk = !level.cargo || !cargoLost;
     if (ok && !cargoOk) {
       ok = false;
@@ -3929,6 +3938,284 @@
   }
 
 
+  // ---------- 無限模式、每日挑戰 ----------
+  // 破完第 18 關解鎖。一次挑戰是一連串隨機路段，每段結尾是旗門：停穩就自動接下一段，失敗這次就結束。
+  // 難度 d 由 0 升到 1（第 12 段以後維持最難）：路段變多、坡變陡、缺口變寬、旗門區變短；後面加入蹺板、顛簸路、陶罐、結冰、定時閘門、活動棧橋與夜路。
+  let mode = "level";
+  let runGen = null, runDate = null, stageIdx = 0, stageScore = 0, runAdvanceT = null;
+  let todayOverride = null;
+  function todayStr() { return todayOverride || new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+  function dayShift(date, n) {
+    const a = date.split("-").map(Number);
+    return new Date(Date.UTC(a[0], a[1] - 1, a[2] + n)).toISOString().slice(0, 10);
+  }
+  function streakAfterPlay(dl, date) {
+    const o = Object.assign({}, dl);
+    if (o.last === date) return o;
+    o.streak = (o.last === dayShift(date, -1)) ? (o.streak || 0) + 1 : 1;
+    o.last = date; o.maxStreak = Math.max(o.maxStreak || 0, o.streak);
+    return o;
+  }
+  function streakShown(dl, today) { return (dl.last === today || dl.last === dayShift(today, -1)) ? (dl.streak || 0) : 0; }
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashStr(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function campaignDone() { return (store.stars[LEVELS.length] || 0) > 0; }
+  function stageDiff(n) { return Math.min(1, n / 12); }
+  function genStage(seed, n) {
+    const R = rng((seed ^ Math.imul(n + 1, 0x9E3779B1)) >>> 0);
+    const d = stageDiff(n);
+    const pool = ["slope", "bump", "rough"];
+    if (n >= 1) pool.push("leap");
+    if (n >= 2) pool.push("hill");
+    if (n >= 3) pool.push("seesaw");
+    if (n >= 4) pool.push("bowl", "crest");
+    if (n >= 5) pool.push("ice");
+    if (n >= 6) pool.push("bridge");
+    if (n >= 7) pool.push("gate");
+    if (n >= 8) pool.push("crossing");
+    const count = Math.min(5, 1 + Math.floor(n / 3));
+    const feats = [];
+    for (let i = 0; i < count; i++) {
+      let f = pool[Math.floor(R() * pool.length)];
+      if (i === 0 && n >= 1 && n <= 3) f = pool[Math.floor(R() * pool.length)];
+      feats.push(f);
+    }
+    const cargo = n >= 5 && R() < 0.25 + 0.3 * d;
+    const night = n >= 9 && R() < 0.5;
+    const zone = 6.4 - 1.8 * d;
+    const names = { slope: "上下坡", bump: "小丘", rough: "顛簸路", leap: "缺口跳台", hill: "陡坡", seesaw: "蹺板", bowl: "凹槽", crest: "圓丘", ice: "結冰下坡", bridge: "木橋", gate: "定時閘門", crossing: "活動棧橋" };
+    return {
+      id: 1000 + n, stage: n, d: d, seed: seed, feats: feats,
+      name: "第 " + (n + 1) + " 段",
+      label: feats.map(function (f) { return names[f]; }).join("・") + (cargo ? "・載陶罐" : "") + (night ? "・夜路" : ""),
+      hint: "把車停進旗門區，停穩就接下一段。" + (cargo ? "陶罐摔破或掉出去就失敗。" : ""),
+      par3: 999, par2: 999, cargo: cargo, night: night, zone: zone,
+      bot: [{ x: 0, v: 4.2 }, { x: 12, v: 6.2 }, { x: 400, v: 6.2 }],
+      build: function (b) {
+        b.pad(8).flat(6);
+        feats.forEach(function (f) {
+          if (f === "slope") { const h = 1.2 + 1.6 * d; b.slope(7, h).flat(2).slope(7, -h); }
+          else if (f === "bump") b.bump(4, 0.45 + 0.45 * d);
+          else if (f === "rough") b.rough(10, 0.18 + 0.18 * d, 6);
+          else if (f === "leap") b.flat(3).leap(1.6 + 0.6 * d, 0.5, 8 - 1.5 * d);
+          else if (f === "hill") { const h = 2.4 + 2.0 * d; b.slope(10, h).flat(2.5).slope(8, -h * 0.8); }
+          else if (f === "seesaw") b.seesaw(6.5, 0.2, { tippy: true, limit: 16 });
+          else if (f === "bowl") b.bowl(13, 1.1 + 0.6 * d);
+          else if (f === "crest") b.crest(8, 1.0 + 0.5 * d, 0);
+          else if (f === "ice") { b.surface("ice").slope(9, -(1.4 + 1.2 * d)).flat(3).surface("ground").slope(4, 1.2); }
+          else if (f === "bridge") b.bridge(12, 1.05);
+          else if (f === "gate") b.flat(4).gate({ period: 4.4, openFor: 2.3 - 0.4 * d, phase: R() * 4 });
+          else if (f === "crossing") b.flat(4).crossing({ period: 4.8, openFor: 2.9 - 0.4 * d, phase: R() * 4, gap: 2.8 + 0.5 * d });
+          b.flat(4 + R() * 2);
+        });
+        b.flat(6).goalStop(zone, 3.0);
+      }
+    };
+  }
+  function runTitle() {
+    return (mode === "daily" ? "每日挑戰　" + runDate.slice(5).replace("-", "/") : "無限模式") + "　第 " + (stageIdx + 1) + " 段";
+  }
+  function clearAdvance() { if (runAdvanceT) { clearTimeout(runAdvanceT); runAdvanceT = null; } }
+  function beginStage(opts, title, sub) {
+    st = "countdown";
+    countN = CFG.COUNTDOWN_S;
+    countT = 0;
+    setSheet("");
+    el.hud.hidden = false;
+    el.hudTitle.textContent = title;
+    if (sub) el.hudTitle.append(mk("span", sub, "st"));
+    el.hudSub.textContent = "準備";
+    el.controls.classList.add("on");
+    el.hint.textContent = goalText(level) + "放開油門就會滑行，按煞車減速。";
+    el.hint.classList.add("on");
+    el.count.classList.add("on");
+    el.count.textContent = String(countN);
+    gasHeld = false; brakeHeld = false;
+    gasStrength = 0; brakeStrength = 0;
+    gasSlideLock = false; brakeSlideLock = false;
+    syncPedals();
+    botMode = !!opts.bot;
+    if (opts.bot) botStyle = opts.driver || "skilled";
+    if (AUTO_BOT) botMode = true;
+    audio.wasAir = false;
+    audio.lastSkidAt = 0;
+    audio.lastLandAt = 0;
+    audio.lastJarAt = -1;
+    syncPauseBtn();
+  }
+  function startRun(kind, opts) {
+    opts = opts || {};
+    clearAdvance();
+    mode = kind;
+    let seed;
+    if (kind === "daily") {
+      runDate = opts.date || todayStr();
+      seed = hashStr("wendang-daily-" + runDate);
+    } else {
+      runDate = null;
+      seed = opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967295) >>> 0;
+    }
+    runGen = { seed: seed };
+    stageIdx = 0; stageScore = 0;
+    level = genStage(seed, 0);
+    setupLevel(level, opts);
+    beginStage(opts, runTitle(), level.label);
+    el.hint.textContent = (kind === "daily" ? "今天每個人的路段都一樣。" : "") + level.hint;
+  }
+  function startEndless(opts) { startRun("endless", opts); }
+  function startDaily(opts) { startRun("daily", opts); }
+  function nextStage() {
+    runAdvanceT = null;
+    if (mode === "level" || st !== "stageclear") return;
+    stageIdx += 1;
+    level = genStage(runGen.seed, stageIdx);
+    const keepBot = botMode, keepStyle = botStyle;
+    setupLevel(level, {});
+    beginStage({ bot: keepBot, driver: keepStyle }, runTitle(), level.label);
+    el.hint.textContent = level.hint;
+    if (keepBot) { st = "play"; el.count.classList.remove("on"); }
+  }
+  function runBest() {
+    if (mode === "endless") return store.endless.best || 0;
+    return store.daily.date === runDate ? (store.daily.best || 0) : 0;
+  }
+  // 每停穩一段就更新最佳，中途離開也不會少記
+  function recordRunBest() {
+    if (mode === "endless") {
+      if (stageScore > (store.endless.best || 0)) { store.endless.best = stageScore; saveStore(); }
+    } else if (mode === "daily") {
+      const dd = store.daily;
+      if (dd.date !== runDate) { dd.date = runDate; dd.best = 0; }
+      if (stageScore > (dd.best || 0)) { dd.best = stageScore; saveStore(); }
+    }
+  }
+  function finishStage(ok, reason) {
+    if (ok) {
+      stageScore += 1;
+      recordRunBest();
+      st = "stageclear";
+      spawnConfetti();
+      playSfx("fanfare");
+      el.hudSub.textContent = "停穩了　已過 " + stageScore + " 段";
+      el.controls.classList.remove("on");
+      if (botMode) return; // 測試時由呼叫端推進
+      runAdvanceT = setTimeout(nextStage, 1000);
+      return;
+    }
+    const score = stageScore;
+    const o = { mode: mode, ok: false, score: score, reason: reason || "失敗", newBest: false };
+    if (mode === "endless") {
+      store.endless.runs = (store.endless.runs || 0) + 1;
+      if (score > (store.endless.best || 0)) { store.endless.best = score; o.newBest = true; }
+    } else {
+      const dd = store.daily;
+      if (dd.date !== runDate) { dd.date = runDate; dd.best = 0; }
+      dd.runs = (dd.runs || 0) + 1;
+      if (score > (dd.best || 0)) { dd.best = score; o.newBest = true; }
+      store.daily = Object.assign({}, dd, streakAfterPlay(dd, runDate));
+    }
+    saveStore();
+    o.best = runBest();
+    if (mode === "daily") { o.dailyBest = store.daily.best; o.streak = streakShown(store.daily, runDate); o.date = runDate; }
+    result = o;
+    st = "result";
+    showRunResult();
+  }
+  function showRunResult() {
+    setSheet("result");
+    el.controls.classList.remove("on");
+    el.count.classList.remove("on");
+    el.hint.classList.remove("on");
+    const r = result;
+    el.resultTitle.textContent = "這次過了 " + r.score + " 段";
+    const body = el.resultBody;
+    body.replaceChildren();
+    body.append(mk("small", mode === "daily" ? "每日挑戰　" + r.date.slice(5).replace("-", "/") : "無限模式"));
+    body.append(mk("p", r.reason + "。"));
+    if (mode === "daily") body.append(mk("p", "今天（" + r.date.slice(5).replace("-", "/") + "）最佳 " + r.dailyBest + " 段，連續玩了 " + r.streak + " 天。" + (r.newBest ? "新紀錄！" : "")));
+    else body.append(mk("p", "最佳 " + r.best + " 段。" + (r.newBest ? "新紀錄！" : "")));
+    body.append(mk("p", "按「馬上再出發」立刻重來，不用等。", "coach"));
+    el.btnNext.style.display = "none";
+    document.getElementById("btnAlt").hidden = true;
+    const retry = document.getElementById("btnRetry");
+    retry.textContent = "馬上再出發";
+    retry.classList.remove("ghost");
+    document.getElementById("btnMenu").classList.remove("ghost");
+    el.hudSub.textContent = "已過 " + r.score + " 段";
+    syncPauseBtn();
+  }
+  function restartCurrent() {
+    if (mode === "endless" || mode === "daily") startRun(mode, mode === "daily" ? { date: runDate } : { seed: undefined });
+    else startLevel(level.id);
+  }
+  function renderModes() {
+    const open = campaignDone(), today = todayStr();
+    const dl = store.daily, shown = streakShown(dl, today), played = dl.date === today;
+    const lock = "破完 " + LEVELS.length + " 關解鎖";
+    const box = mk("article", null, "modes" + (open ? " on" : ""));
+    box.id = "modes";
+    box.append(mk("h2", open ? "闖關完成，接下來玩這個" : "闖關之後", "small-h"));
+    const grid = mk("div", null, "modeGrid");
+    [
+      { id: "endless", title: "無限模式", sub: open ? (store.endless.best ? "最佳 " + store.endless.best + " 段" : "還沒玩過，一段比一段難") : lock, go: function () { startEndless(); } },
+      { id: "daily", title: "每日挑戰　" + today.slice(5).replace("-", "/"), sub: open ? (played ? "今日最佳 " + dl.best + " 段" : "今天還沒玩") + "　連續 " + shown + " 天" : lock, go: function () { startDaily(); } }
+    ].forEach(function (c, i) {
+      const bt = mkBtn("", function () { if (open) c.go(); }, open && (i === 0 ? !store.endless.runs : (store.endless.runs > 0 && !played)) ? "go" : "");
+      bt.id = "mode-" + c.id;
+      bt.disabled = !open;
+      bt.append(mk("span", c.title, "n"), mk("span", c.sub, "s"));
+      grid.append(bt);
+    });
+    box.append(grid);
+    return box;
+  }
+  function beatRun(kind, opts) {
+    opts = opts || {};
+    const saved = { st: st, botMode: botMode, botStyle: botStyle, mode: mode };
+    startRun(kind, { bot: true, driver: opts.driver || "skilled", seed: opts.seed, date: opts.date });
+    botMode = true;
+    botStyle = opts.driver || "skilled";
+    st = "play";
+    const cap = opts.cap || 40;
+    const maxSteps = Math.ceil((opts.limit || 1500) / CFG.TICK);
+    for (let i = 0; i < maxSteps; i++) {
+      if (st === "stageclear") {
+        if (stageScore >= cap) break;
+        nextStage();
+        continue;
+      }
+      if (st === "result") break;
+      stepSim(CFG.TICK);
+    }
+    const out = { kind: kind, driver: botStyle, score: stageScore, ended: st === "result", reason: st === "result" && result ? result.reason : null, t: tRun, stage: stageIdx, label: level && level.label };
+    botMode = saved.botMode;
+    mode = "level";
+    showMenu();
+    return out;
+  }
+  function dailyHash(date) {
+    const seed = hashStr("wendang-daily-" + (date || todayStr()));
+    const parts = [];
+    for (let n = 0; n < 10; n++) { const g = genStage(seed, n); parts.push(g.feats.join(",") + (g.cargo ? "c" : "") + (g.night ? "n" : "") + g.zone.toFixed(2)); }
+    return { date: date, seed: seed, hash: hashStr(parts.join("|")).toString(16), stages: parts };
+  }
+  function stageInfo() {
+    return { mode: mode, stageIdx: stageIdx, score: stageScore, st: st, label: level && level.label, d: level && level.d, feats: level && level.feats, zone: level && level.zone, cargo: !!(level && level.cargo) };
+  }
+
   // ---------- 首頁、選關、評分項目 ----------
   const TUTORIAL_IDS = [1, 2, 3];
   const FREE_IDS = LEVELS.filter(function (L) { return L.id > 3; }).map(function (L) { return L.id; });
@@ -3980,7 +4267,7 @@
     const started = done > 0;
     const hero = hubCard(started ? "歡迎回來" : "怎麼玩");
     if (started) {
-      hero.append(mk("p", "已完成 " + done + " / " + all.length + " 關。" + (next ? "下一關：" + levelById(next).name + "。" : "全部關點都完成了。")));
+      hero.append(mk("p", "已完成 " + done + " / " + all.length + " 關。" + (next ? "下一關：" + levelById(next).name + "。" : "全部關卡都完成了。")));
     }
     const steps = mk("ol", null, "steps");
     ["按住右邊「油門」往前開。", "快到旗門前放開油門，再按左邊「煞車」。", "把車停進旗門區，停穩就過關。"].forEach(function (t) { steps.append(mk("li", t)); });
@@ -3989,6 +4276,8 @@
     if (next) {
       launch.append(mkBtn(started ? "接續第 " + all.indexOf(next) + 1 + " 關" : "開始第一關", function () { startLevel(next); }, "cta"));
       if (started) launch.lastChild.textContent = "接續第 " + (all.indexOf(next) + 1) + " 關：" + levelById(next).name;
+    } else if (campaignDone()) {
+      launch.append(mkBtn(store.endless.runs ? "無限模式" : "挑戰無限模式", function () { startEndless(); }, "cta"));
     } else {
       launch.append(mkBtn("再玩一次第 " + all.length + " 關：" + levelById(all[all.length - 1]).name, function () { startLevel(all[all.length - 1]); }, "cta"));
     }
@@ -3996,6 +4285,8 @@
     const more = mk("p", null, "quiet");
     more.append(mkBtn("選擇關卡", levelPicker, "link"));
     hero.append(more);
+
+    if (campaignDone()) el.levelList.append(renderModes());
 
     const d = hubCard("進度與評分");
     d.className = "quiet-card";
@@ -4009,6 +4300,7 @@
       row.append(mkBtn("評分項目", function () { rubricView(g[0], ids); }, "link"));
       d.append(row);
     });
+    if (!campaignDone()) el.levelList.append(renderModes());
     d.append(mk("small", "點踏板是輕踩，按住約 0.6 秒逐漸踩滿，按住時上下滑可調力道。電腦可用 W 加油、S 或空白鍵煞車；完全停穩後再按煞車可倒車。星等只記錄遊戲中的操作，不代表實際考驗結果。"));
   }
 
@@ -4070,6 +4362,7 @@
 
   function showMenu() {
     st = "menu";
+    mode = "level"; clearAdvance();
     botMode = false;
     setSheet("menu");
     el.hud.hidden = true;
@@ -4101,6 +4394,7 @@
   }
   function startLevel(id, opts) {
     opts = opts || {};
+    mode = "level"; clearAdvance();
     if (id === 1 && !opts.briefed && !opts.bot && !AUTO_BOT && !DEBUG && !introSeen()) { showBrief(id, opts); return; }
     setupLevel(id, opts);
     st = "countdown";
@@ -4141,7 +4435,7 @@
     if (st !== "play" && st !== "countdown") return;
     st = "pause";
     setSheet("pause");
-    document.getElementById("pauseLevel").textContent = level.name + "・" + stationLabel(level.id);
+    document.getElementById("pauseLevel").textContent = mode === "level" ? level.name + "・" + stationLabel(level.id) : runTitle();
     document.getElementById("pauseHint").textContent = level.hint;
     el.controls.classList.remove("on");
     syncPauseBtn();
@@ -4178,6 +4472,7 @@
     const hasNext = r.ok && level.id < LEVELS.length;
     el.btnNext.textContent = "下一關：" + (hasNext ? levelById(level.id + 1).name : "");
     el.btnNext.style.display = hasNext ? "" : "none";
+    const lastWin = r.ok && level.id === LEVELS.length;
     const alt = document.getElementById("btnAlt");
     alt.hidden = true;
     const retry = document.getElementById("btnRetry");
@@ -4185,8 +4480,13 @@
     retry.classList.toggle("ghost", !!r.ok);
     el.btnNext.classList.toggle("ghost", !r.ok);
     const lastOk = r.ok && !hasNext;
-    document.getElementById("btnMenu").classList.toggle("ghost", !lastOk);
-    if (lastOk) body.append(mk("p", LEVELS.length + " 關全部完成。可以挑喜歡的關卡再練，挑戰三顆星。"));
+    document.getElementById("btnMenu").classList.add("ghost");
+    if (lastWin) {
+      body.append(mk("p", LEVELS.length + " 關全部完成，無限模式和每日挑戰解鎖了！"));
+      el.btnNext.textContent = "挑戰無限模式";
+      el.btnNext.style.display = "";
+      el.btnNext.classList.remove("ghost");
+    } else if (lastOk) body.append(mk("p", LEVELS.length + " 關全部完成。"));
     el.hudSub.textContent = r.ok ? ("完成　" + r.time.toFixed(2) + " 秒") : r.reason;
     syncPauseBtn();
   }
@@ -4487,11 +4787,14 @@
   });
   document.getElementById("btnPause").addEventListener("click", showPause);
   document.getElementById("btnResume").addEventListener("click", resumePlay);
-  document.getElementById("btnRetryPause").addEventListener("click", function () { startLevel(level.id); });
+  document.getElementById("btnRetryPause").addEventListener("click", function () { clearAdvance(); restartCurrent(); });
   document.getElementById("btnMenuPause").addEventListener("click", showMenu);
-  document.getElementById("btnRetry").addEventListener("click", function () { startLevel(level.id); });
+  document.getElementById("btnRetry").addEventListener("click", function () { clearAdvance(); restartCurrent(); });
   document.getElementById("btnMenu").addEventListener("click", showMenu);
-  document.getElementById("btnNext").addEventListener("click", goNextOrMenu);
+  document.getElementById("btnNext").addEventListener("click", function () {
+    if (mode === "level" && result && result.ok && level && level.id === LEVELS.length) { startEndless(); return; }
+    goNextOrMenu();
+  });
   document.getElementById("adContinueBtn").addEventListener("click", function (ev) {
     ev.preventDefault(); ev.stopPropagation(); clickContinueAd();
   });
@@ -4629,6 +4932,38 @@
     offerRewardRetry: offerRewardRetry,
     goNextOrMenu: goNextOrMenu,
     store: function () { return JSON.parse(JSON.stringify(store)); },
+    startEndless: startEndless,
+    startDaily: startDaily,
+    nextStage: nextStage,
+    beatRun: beatRun,
+    genStage: function (seed, n) { const g = genStage(seed, n); return { stage: n, d: g.d, feats: g.feats, label: g.label, cargo: g.cargo, night: g.night, zone: g.zone }; },
+    dailyHash: dailyHash,
+    setToday: function (d) { todayOverride = d || null; if (st === "menu") renderMenu(); },
+    today: todayStr,
+    streakAfterPlay: streakAfterPlay,
+    streakShown: streakShown,
+    dayShift: dayShift,
+    campaignDone: campaignDone,
+    stageInfo: stageInfo,
+    _runStage: function (kind, opts, upto) {
+      opts = opts || {};
+      startRun(kind, { bot: true, driver: opts.driver || "skilled", seed: opts.seed, date: opts.date });
+      botMode = true; botStyle = opts.driver || "skilled"; st = "play";
+      const out = [];
+      for (let n = 0; n <= upto; n++) {
+        const samples = [];
+        for (let i = 0; i < Math.ceil(185 / CFG.TICK); i++) {
+          if (st === "stageclear" || st === "result") break;
+          stepSim(CFG.TICK);
+          if (i % 30 === 0) { const q = car.chassis.getPosition(), v = car.chassis.getLinearVelocity(); samples.push([+tRun.toFixed(1), +q.x.toFixed(2), +q.y.toFixed(2), +v.x.toFixed(2), +(car.chassis.getAngle() * 57.3).toFixed(0), +gasStrength.toFixed(2), +brakeStrength.toFixed(2)]); }
+        }
+        out.push({ n: n, label: level.label, st: st, reason: result && st === "result" ? result.reason : null, goal: meta.goal, endX: meta.endX, samples: samples });
+        if (st !== "stageclear") break;
+        nextStage();
+      }
+      showMenu();
+      return out;
+    },
     resetStore: function () {
       store = { stars: {}, bestTime: {}, unlocked: 1, muted: !!(store && store.muted) };
       saveStore();
