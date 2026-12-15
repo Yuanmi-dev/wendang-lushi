@@ -2156,29 +2156,13 @@
       if (!pts || pts.length < 2) continue;
       fillContourSection(pts);
       if (surface === "ice" || surface === "wet") {
-        ctx.beginPath();
-        for (let k = 0; k < pts.length; k++) {
-          const x = wx(pts[k].x), y = wy(pts[k].y) - 1;
-          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = surface === "ice" ? "rgba(190,230,255,0.92)" : "rgba(70,110,140,0.55)";
-        ctx.lineWidth = surface === "ice" ? 10 : 8;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke();
+        // 冰面／濕地表面帶同樣從物理地面線往下畫，上緣＝輪子接觸線
+        fillSurfaceBand(pts, surface === "ice" ? "rgba(190,230,255,0.92)" : "rgba(70,110,140,0.55)", surface === "ice" ? 10 : 8);
         if (surface === "ice" && !fxIsLow()) {
-          ctx.strokeStyle = "rgba(255,255,255,0.55)";
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          fillSurfaceBand(pts, "rgba(255,255,255,0.55)", 3);
         }
       } else {
-        strokeGrassEdge(function () {
-          ctx.beginPath();
-          for (let k = 0; k < pts.length; k++) {
-            const x = wx(pts[k].x), y = wy(pts[k].y) - 2;
-            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-        });
+        fillSurfaceBand(pts);
         // 平面畫風：不畫草葉
       }
     }
@@ -2192,20 +2176,23 @@
       pts.push({ x: x, y: (viewH * camAy - y0) / ppm + camY + Math.sin(i * 0.7) * 0.25 });
     }
     fillContourSection(pts);
-    strokeGrassEdge(function () {
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        const x = wx(pts[i].x), y = wy(pts[i].y) - 2;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-    });
+    fillSurfaceBand(pts);
   }
-  function strokeGrassEdge(drawTop) {
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#8fb073";
-    ctx.lineWidth = 9;
-    drawTop(); ctx.stroke();
+  // 平面畫風的地表：綠色表面帶的「上緣」就是物理地面線（輪子接觸的位置），
+  // 帶子往下畫，跟著地形多邊形的上緣走（平地、斜坡、起伏都一樣）。
+  // 舊畫法是以地面線上方 2px 為中心、寬 9px 的描邊，上緣比地面高約 6.5px，看起來像浮在路面上方的草帶。
+  const SURFACE_BAND_PX = 9;
+  function fillSurfaceBand(pts, color, px) {
+    if (!pts || pts.length < 2) return;
+    const depth = (px || SURFACE_BAND_PX) / ppm;
+    const top = offsetSurface(pts, function () { return 0; });
+    const bot = offsetSurface(pts, function () { return depth; });
+    ctx.beginPath();
+    tracePoly(top);
+    for (let k = bot.length - 1; k >= 0; k--) ctx.lineTo(bot[k].x, bot[k].y);
+    ctx.closePath();
+    ctx.fillStyle = color || "#8fb073";
+    ctx.fill();
   }
   function strokeGrassBlades(pts) {
     if (fxIsLow() || !pts || pts.length < 2) return;
@@ -3178,10 +3165,30 @@
     const air = Math.max(0, Math.min(1, (-0.50 - droop) / 0.35));
     const a = 0.42 * (1 - air);
     if (a < 0.03) return;
-    const mx = (wr.x + wf.x) * 0.5, my = Math.min(wr.y, wf.y) - CFG.WHEEL_R * 0.15;
+    // 平面畫風：接觸陰影放在兩個輪子接地面的中點（沿輪軸法線往下一個輪半徑），直接落在地表上
+    let nx = -(wf.y - wr.y), ny = wf.x - wr.x;
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl; ny /= nl;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    const mx = (wr.x + wf.x) * 0.5 + nx * CFG.WHEEL_R, my = (wr.y + wf.y) * 0.5 + ny * CFG.WHEEL_R;
     const sx = wx(mx), sy = wy(my);
     const ang = -car.chassis.getAngle();
     ctx.save();
+    // 陰影只畫在地表上（裁切到地形多邊形內），不會在輪子旁邊的背景上浮出一塊灰橢圓
+    if (meta && meta.paths && meta.paths.length) {
+      const bottom = viewH + 48;
+      ctx.beginPath();
+      for (let i = 0; i < meta.paths.length; i++) {
+        const pts = pathPts(meta.paths[i]);
+        if (!pts || pts.length < 2) continue;
+        ctx.moveTo(wx(pts[0].x), wy(pts[0].y));
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(wx(pts[k].x), wy(pts[k].y));
+        ctx.lineTo(wx(pts[pts.length - 1].x), bottom);
+        ctx.lineTo(wx(pts[0].x), bottom);
+        ctx.closePath();
+      }
+      ctx.clip();
+    }
     ctx.translate(sx, sy);
     ctx.rotate(ang);
     const rx = 1.42 * ppm, ry = 0.2 * ppm;
