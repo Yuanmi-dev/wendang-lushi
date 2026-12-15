@@ -2031,12 +2031,13 @@
     ctx.save();
     ctx.clip();
     // 平面土層：平塗色塊，沒有紋理、描邊與埋藏細節
-    ctx.fillStyle = "#8f6848";
+    const night = nightOn();
+    ctx.fillStyle = night ? "#6e5440" : "#8f6848";
     ctx.fillRect(-8, -8, viewW + 16, viewH + 64);
     const bands = [
-      { d0: 0, d1: 0.34, c: "#b08a60" },
-      { d0: 0.34, d1: 1.5, c: "#a07a52" },
-      { d0: 1.5, d1: 80, c: "#8f6848" }
+      { d0: 0, d1: 0.34, c: night ? "#9a7b5a" : "#b08a60" },
+      { d0: 0.34, d1: 1.5, c: night ? "#806249" : "#a07a52" },
+      { d0: 1.5, d1: 80, c: night ? "#6e5440" : "#8f6848" }
     ];
     for (let i = 0; i < bands.length; i++) {
       const bd = bands[i];
@@ -2191,7 +2192,7 @@
     tracePoly(top);
     for (let k = bot.length - 1; k >= 0; k--) ctx.lineTo(bot[k].x, bot[k].y);
     ctx.closePath();
-    ctx.fillStyle = color || "#8fb073";
+    ctx.fillStyle = color || (nightOn() ? "#b4d68c" : "#8fb073");
     ctx.fill();
   }
   function strokeGrassBlades(pts) {
@@ -2910,11 +2911,14 @@
     ctx.fillStyle = ng;
     ctx.fill();
   }
+  // 夜路：平面夜色（較亮的藏青天空、平面月亮、亮一點的地表帶），不加整片暗幕
+  function nightOn() { return !!(world && level && level.night); }
   function drawFlatHills(horizon) {
     // 兩層平面遠山，隨鏡頭緩慢平移
+    const night = nightOn();
     const layers = [
-      { c: "#c3d6bd", h: Math.min(viewH * 0.20, 150), par: 0.08, wl: 520, ph: 0.0 },
-      { c: "#a9c69c", h: Math.min(viewH * 0.12, 96), par: 0.2, wl: 360, ph: 1.7 }
+      { c: night ? "#45658a" : "#c3d6bd", h: Math.min(viewH * 0.20, 150), par: 0.08, wl: 520, ph: 0.0 },
+      { c: night ? "#557698" : "#a9c69c", h: Math.min(viewH * 0.12, 96), par: 0.2, wl: 360, ph: 1.7 }
     ];
     layers.forEach(function (L) {
       const off = camX * ppm * L.par;
@@ -2934,12 +2938,27 @@
   function drawSky() {
     const horizon = meta ? wy(0) : viewH * 0.62;
     const g = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, viewH * 0.62));
-    g.addColorStop(0, "#83c7da");
-    g.addColorStop(1, "#eff1ce");
-    ctx.fillStyle = "#eff1ce";
+    const night = nightOn();
+    g.addColorStop(0, night ? "#2e4a72" : "#83c7da");
+    g.addColorStop(1, night ? "#6a87a8" : "#eff1ce");
+    ctx.fillStyle = night ? "#6a87a8" : "#eff1ce";
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, viewW, Math.max(horizon, viewH * 0.62));
+    if (night) {
+      // 平面月亮與幾顆星，位置固定在畫面上
+      const mx = viewW * 0.8, my = Math.max(70, viewH * 0.2), mr = Math.max(16, Math.min(viewW, viewH) * 0.05);
+      ctx.fillStyle = "#f6efcc";
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e2dab4";
+      ctx.beginPath(); ctx.arc(mx - mr * 0.3, my + mr * 0.15, mr * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + mr * 0.25, my - mr * 0.3, mr * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#dfe7f2";
+      for (let i = 0; i < 14; i++) {
+        const sx = hash01(i * 7 + 3) * viewW, sy = hash01(i * 11 + 5) * Math.max(40, horizon * 0.55);
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
     drawFlatHills(horizon);
   }
 
@@ -3762,47 +3781,29 @@
     }
   }
   function drawNightOverlay() {
+    // 平面畫風夜路：不蓋整片暗幕，只畫一道平面車頭燈光錐
     if (!level || !level.night || !car) return;
     const p = car.chassis.getPosition();
     const ang = car.chassis.getAngle();
-    const cx = wx(p.x), cy = wy(p.y);
-    ctx.save();
-    ctx.fillStyle = "rgba(6,10,22,0.58)";
-    ctx.fillRect(-40, -40, viewW + 80, viewH + 80);
-    ctx.globalCompositeOperation = "destination-out";
-    const beam = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(viewW, viewH) * 0.55);
-    beam.addColorStop(0, "rgba(0,0,0,0.92)");
-    beam.addColorStop(0.35, "rgba(0,0,0,0.45)");
-    beam.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(viewW, viewH) * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-    // 車頭燈錐
     const dir = car.chassis.getLinearVelocity().x < -0.6 ? Math.PI + ang : ang;
-    ctx.translate(cx, cy);
+    const back = dir !== ang;
+    const lx = back ? -1.45 : 1.45, ly = 0.18;
+    const c = Math.cos(ang), sn = Math.sin(ang);
+    const hx = p.x + lx * c - ly * sn, hy = p.y + lx * sn + ly * c;
+    const len = 4.2 * ppm, spread = 1.1 * ppm;
+    ctx.save();
+    ctx.translate(wx(hx), wy(hy));
     ctx.rotate(-dir);
-    const cone = ctx.createLinearGradient(0, 0, 280, 0);
-    cone.addColorStop(0, "rgba(0,0,0,0.55)");
-    cone.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = cone;
+    ctx.fillStyle = "rgba(255,236,160,0.30)";
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(300, -78);
-    ctx.lineTo(300, 78);
+    ctx.moveTo(0, -2);
+    ctx.lineTo(len, -spread * 0.55);
+    ctx.lineTo(len, spread);
+    ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-    // 暖色頭燈光暈（在暗幕之後加回一層）
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 90);
-    glow.addColorStop(0, "rgba(255,230,170,0.18)");
-    glow.addColorStop(1, "rgba(255,200,80,0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = "#fff3c4";
+    ctx.beginPath(); ctx.arc(0, 1, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   function drawForeground() {
@@ -4093,6 +4094,7 @@
     el.hint.classList.remove("on");
     const r = result;
     el.resultTitle.textContent = "這次過了 " + r.score + " 段";
+    document.getElementById("resultStars").textContent = "";
     const body = el.resultBody;
     body.replaceChildren();
     body.append(mk("small", mode === "daily" ? "每日挑戰　" + r.date.slice(5).replace("-", "/") : "無限模式"));
@@ -4105,7 +4107,7 @@
     const retry = document.getElementById("btnRetry");
     retry.textContent = "馬上再出發";
     retry.classList.remove("ghost");
-    document.getElementById("btnMenu").classList.remove("ghost");
+    document.getElementById("btnMenu").classList.add("ghost"); // 只留一個主要按鈕：馬上再出發
     el.hudSub.textContent = "已過 " + r.score + " 段";
     syncPauseBtn();
   }
@@ -4419,6 +4421,7 @@
       const ov = r.dmg ? r.dmg.overall : 0;
       check("ok", ov >= 0.25 ? "車身有擦痕，零件都還在" : "車身零件都在");
     } else check("no", "掉了 " + r.broken + " 件零件");
+    document.getElementById("resultStars").textContent = r.ok ? starText(r.stars) : "";
     if (r.ok) check("info", "用時 " + r.time.toFixed(2) + " 秒　" + starText(r.stars) + "（★★★ 需 " + level.par3 + " 秒內且零件都在）");
     body.append(checks);
     const hasNext = r.ok && level.id < LEVELS.length;

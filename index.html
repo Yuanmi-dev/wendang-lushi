@@ -282,6 +282,44 @@
     #hintBar{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px));}
     #count{padding-top:14vh;font-size:64px;}
   }
+  /* 結果：改成倒車入格／換道閃車同樣的底部滑出面板，考照練習配色 */
+  #sheetResult{align-items:flex-end;justify-content:center;padding:0;background:rgba(22,75,71,.42);}
+  #sheetResult .card{width:min(420px,100%);max-height:calc(100% - 24px - env(safe-area-inset-top,0px));overflow:auto;
+    background:var(--cardBg);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;
+    box-shadow:none;padding:20px 20px calc(18px + env(safe-area-inset-bottom,0px));}
+  #sheetResult h2{margin:0 0 6px;font-size:22px;line-height:1.45;}
+  #sheetResult p{margin:4px 0 10px;font-size:15px;line-height:1.5;}
+  #sheetResult small{display:block;color:var(--muted);font-size:14px;}
+  #sheetResult .stars{font-size:26px;letter-spacing:4px;margin:2px 0 8px;}
+  #sheetResult .stars:empty{display:none;}
+  #sheetResult ul.checks{margin:6px 0;}
+  #sheetResult p.coach{margin:8px 0 4px;}
+  #sheetResult .row{display:flex;gap:10px;margin:14px 0 0;}
+  #sheetResult .row button{flex:1;margin:0;border-radius:11px;padding:13px 10px;font-size:16px;font-weight:700;text-align:center;
+    background:var(--btn);color:#193f38;border:1.5px solid var(--btnLine);}
+  #sheetResult .row button.ghost:hover,#sheetResult .row button.ghost:focus-visible{background:var(--hover);}
+  #sheetResult .row button:not(.ghost){background:var(--primary);color:#fff;border-color:var(--primary);}
+  #sheetResult .row button:not(.ghost):hover{background:#2c6a5c;}
+  #sheetResult .row+.row{margin-top:10px;}
+  @media (max-height:700px){
+    #sheetResult .card{padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px));}
+    #sheetResult h2{font-size:20px;margin:0 0 2px;}
+    #sheetResult p{margin:2px 0 6px;font-size:14px;}
+    #sheetResult .stars{font-size:22px;margin:0 0 4px;}
+    #sheetResult ul.checks li{padding-top:2px;padding-bottom:2px;}
+    #sheetResult p.coach{padding-top:6px;padding-bottom:6px;}
+    #sheetResult .row{margin-top:10px;}
+    #sheetResult .row button{padding:10px 8px;}
+  }
+  @media (max-height:500px) and (orientation:landscape){
+    #sheetResult .card{width:min(680px,100%);padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));}
+    #sheetResult h2{font-size:19px;}
+    #sheetResult ul.checks{columns:2;column-gap:18px;}
+    #sheetResult ul.checks li{break-inside:avoid;}
+    #sheetResult .rows{display:flex;gap:10px;margin-top:8px;}
+    #sheetResult .rows .row{flex:2;margin-top:0;}
+    #sheetResult .rows .row+.row{flex:1;margin-top:0;}
+  }
 </style>
 </head>
 <body>
@@ -369,12 +407,17 @@
 <div class="sheet" id="sheetResult">
   <article class="card">
     <h2 id="resultTitle">到達</h2>
+    <div class="stars" id="resultStars"></div>
     <div id="resultBody"></div>
+    <div class="rows">
     <div class="row">
+      <button type="button" class="ghost" id="btnRetry">再練一次</button>
       <button type="button" id="btnNext">下一關</button>
       <button type="button" class="ghost" id="btnAlt" hidden>接著自由挑戰</button>
-      <button type="button" class="ghost" id="btnRetry">再練一次</button>
+    </div>
+    <div class="row">
       <button type="button" class="ghost" id="btnMenu">回首頁</button>
+    </div>
     </div>
     <button type="button" id="adContinueBtn">看廣告再試一次（保留這次機會）</button>
   </article>
