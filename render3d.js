@@ -242,9 +242,11 @@ function addScenery(group, meta, night, levelId) {
       trees.push(t);
     } else if (r < 0.50) {
       const h = cloneScene(assets.house);
-      h.scale.setScalar(0.95); h.position.set(x, gy - 0.05, -6.5 - hash01(k) * 1.5);
+      const gyL = groundAt(meta, x - 0.9), gyR = groundAt(meta, x + 0.9);
+      const baseY = Math.min(gy, gyL ?? gy, gyR ?? gy);
+      h.scale.setScalar(0.82); h.position.set(x, baseY - 0.04, -1.72);
       houses.push(h);
-      x += 3;
+      x += 3.6;
     } else if (r < 0.58) {
       const b = cloneScene(assets.propParts.bench);
       b.position.set(x, gy - 0.02, -1.55); trees.push(b);
