@@ -1,0 +1,10 @@
+# wl-wheel: 圓滾滾輪胎＋奶油色輪圈，軸沿 Y，中心在原點，半徑 0.28（物理輪半徑）
+tire = (0.37, 0.31, 0.29)
+hub  = (0.97, 0.90, 0.74)
+hubd = (0.82, 0.72, 0.52)
+wheel = cyl(0.28, 0.26, segs=28, axis="y", at=(0, 0, 0)) | bevel(outer_rim, 0.05, segs=3) | smooth(40)
+  | mat("car_tire", color=tire, roughness=0.88)
+hubs = union([cyl(0.135, 0.285, segs=24, axis="y", at=(0, 0, 0)) | bevel(outer_rim, 0.02, segs=2) | smooth(40)
+  | mat("car_hub", color=hub, roughness=0.78)])
+caps = union([sphere(0.05, segs=16) | scale(0.6, 1, 0.6) | move(0, y, 0) | smooth(60)
+  | mat("car_hub_c", color=hubd, roughness=0.7) for y in [0.145, -0.145]])

@@ -3824,6 +3824,17 @@
   }
   function draw() {
     updateVisualZoom();
+    if (window.WL3D && window.WL3D.isReady()) {
+      if (world && car) updateCam(CFG.TICK);
+      try {
+        window.WL3D.frame({
+          world: world, car: car, meta: meta, level: level, night: nightOn(), vfx: vfx,
+          camX: camX, camY: camY, camAx: camAx, camAy: camAy, ppm: ppm, viewW: viewW, viewH: viewH,
+          shakeX: shakeX, shakeY: shakeY, dmgOverall: car ? dmgOverall() : 0, st: st
+        });
+      } catch (e) { if (!window.__wl3dErr) { window.__wl3dErr = e; console.error("3D render error", e); } }
+      return;
+    }
     ctx.save();
     if (shakeX || shakeY) ctx.translate(shakeX, shakeY);
     drawSky();

@@ -6,14 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#164b47">
+<meta name="theme-color" content="#bfe3f2">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="assets/car-body.webp">
-<link rel="preload" as="image" href="assets/car-wheel.webp">
-<link rel="preload" as="image" href="assets/car-roof.webp">
-<link rel="preload" as="image" href="assets/bg/sky.webp">
-<link rel="preload" as="image" href="assets/bg/far.webp">
-<link rel="preload" as="image" href="assets/bg/mid.webp">
 <title>穩當路試</title>
 <style>
   html,body{
@@ -320,9 +314,75 @@
     #sheetResult .rows .row{flex:2;margin-top:0;}
     #sheetResult .rows .row+.row{flex:1;margin-top:0;}
   }
+
+  /* ---- Sculta 動森風 3D：奶油粉彩 UI ---- */
+  html,body,#wrap{background:#bfe3f2;}
+  canvas{background:transparent;}
+  canvas#gl{position:absolute;inset:0;width:100%;height:100%;}
+  #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#bfe3f2;color:#5b4632;font-weight:700;font-size:18px;}
+  #loading .ldCard{background:#fff8e8;border-radius:22px;padding:16px 28px;box-shadow:0 6px 0 #e6d2a8,0 10px 24px rgba(90,70,40,.15);}
+  :root{
+    --ink:#5a4632;--paper:#fbf1dc;--cardBg:#fff9ec;--line:#ecdcb8;--head:#7fb069;--bar:#fff4dc;
+    --gold:#f2b85a;--btn:#fff3d9;--btnLine:#e2c99a;--primary:#f0a44b;--hover:#ffe7b8;--strip:#eef5dc;
+    --muted:#8a7358;--ok:#5a9e5a;--bad:#d0705a;
+  }
+  #hud .title{background:rgba(255,246,226,.94);color:#6b4f33;border-radius:0 0 18px 0;box-shadow:0 3px 0 rgba(214,184,130,.55);}
+  #hud .title .st{color:#a0835e;}
+  #hud .info{background:rgba(255,250,238,.86);color:var(--ink);border-bottom:0;border-radius:0 0 16px 0;box-shadow:0 2px 0 rgba(214,184,130,.35);}
+  #hud .sub{color:var(--ink);}
+  #hud .dmgRow,#hud .pedalHud{color:var(--muted);}
+  #btnPause,#btnMute{color:#6b4f33;background:#fff6e2;border:2px solid #ecd3a4;border-radius:16px;box-shadow:0 3px 0 #e0c28e;}
+  #btnBrake{background:#8fc7b0;color:#2f4f45;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 0 #6aa88f,0 8px 16px rgba(60,80,60,.18);}
+  #btnGas{background:#f7c66a;color:#5a3f1e;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 4px 0 #d9a347,0 8px 16px rgba(90,70,40,.18);}
+  .pedal{border-radius:26px;}
+  #hintBar{background:#fff6df;color:#6b4a2a;border:2px solid #f0c98a;border-radius:18px;box-shadow:0 3px 0 #e6c690;}
+  #count{color:#fff8e8;text-shadow:0 3px 0 #d9a347,0 6px 14px rgba(90,70,40,.25);}
+  .sheet{background:rgba(90,110,90,.22);}
+  .card,.hub article{border-radius:22px;border:2px solid #f0e0be;box-shadow:0 5px 0 #ead7b0,0 12px 26px rgba(90,70,40,.14);}
+  .card button,.hub button,.hub .btnLink{border-radius:16px;border:2px solid var(--btnLine);box-shadow:0 3px 0 #e3cda2;}
+  .row button:not(.ghost){background:var(--primary);border-color:#e0953c;color:#fff;box-shadow:0 3px 0 #cf8830;}
+  .row button:not(.ghost):hover{background:#f2ae5a;}
+  .row button.cta,.hub .btnLink.cta{background:var(--primary);border-color:#e0953c;box-shadow:0 4px 0 #cf8830;border-radius:18px;}
+  .row button.cta:hover{background:#f2ae5a;}
+  p.coach{background:#fff1cf;color:#6b4a2a;border:2px solid #f0c98a;box-shadow:0 3px 0 #ecd09a;border-radius:16px;}
+  .sheet.page{background:transparent;}
+  .hub header{background:linear-gradient(160deg,#8fc27a,#79ad66);border-bottom:5px solid #f2c66a;border-radius:24px;box-shadow:0 6px 0 rgba(120,150,90,.35);}
+  .hub article{background:rgba(255,249,236,.94);}
+  .hub .quiet-card{background:rgba(255,249,236,.94);border:2px dashed #e2c99a;color:var(--ink);}
+  .hub .quiet-card p,.hub .quiet-card .quiet{color:#6a543c;}
+  .hub .quiet-card button.link{color:#9a5e18;font-weight:600;}
+  .hub a,.hub button.link,.card button.link{color:#b5762c;}
+  .hub .modeGrid button.go{background:#ffe6ad;border-color:#f2b85a;box-shadow:0 3px 0 #e3c07a;}
+  .pedalDemo .brake{background:#8fc7b0;color:#2f4f45;}
+  .pedalDemo .gas{background:#f7c66a;color:#5a3f1e;}
+  /* 結果、暫停、關卡提示：一致的底部滑出面板，不擋中間遊戲畫面 */
+  #sheetResult,#sheetPause,#sheetBrief{align-items:flex-end;justify-content:center;padding:0;background:rgba(80,90,80,.14);}
+  #sheetResult .card,#sheetPause .card,#sheetBrief .card{width:min(420px,100%);max-height:calc(100% - 24px - env(safe-area-inset-top,0px));overflow:auto;
+    background:#fff9ec;color:var(--ink);border:2px solid #f0e0be;border-bottom:0;border-radius:28px 28px 0 0;
+    box-shadow:0 -8px 28px rgba(90,70,40,.18);padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));}
+  #sheetPause .card,#sheetBrief .card{position:relative;padding-top:22px;}
+  #sheetPause .card::before,#sheetBrief .card::before,#sheetResult .card::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#ecdcb8;margin:-8px auto 10px;}
+  #sheetPause h2,#sheetBrief h2{margin:0 0 4px;font-size:22px;text-align:center;}
+  #sheetPause small{display:block;text-align:center;}
+  #sheetPause .row,#sheetBrief .row{display:flex;gap:10px;margin:14px 0 0;}
+  #sheetPause .row button,#sheetBrief .row button{flex:1;margin:0;text-align:center;padding:13px 10px;font-size:16px;font-weight:700;border-radius:16px;}
+  #sheetPause .row button#btnResume,#sheetBrief .row button.cta{flex:1.6;background:var(--primary);color:#fff;border-color:#e0953c;box-shadow:0 4px 0 #cf8830;font-size:18px;}
+  #sheetBrief ul.checks{margin:6px 0;}
+  #sheetBrief ul.checks li{padding:3px 0 3px 1.5em;font-size:15px;}
+  @media (max-height:700px){
+    #sheetPause .card,#sheetBrief .card{padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px));}
+  }
+  #levelList::before{content:"";display:block;height:200px;}
 </style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module">
+  import { init, frame, isReady } from "./render3d.js";
+  init().then(function () { window.WL3D = { frame: frame, isReady: isReady }; var l = document.getElementById("loading"); if (l) l.remove(); })
+    .catch(function (e) { console.error("3D assets failed", e); var l = document.getElementById("loading"); if (l) l.textContent = "載入失敗，請重新整理"; });
+</script>
 </head>
 <body>
+<div id="loading" aria-live="polite"><div class="ldCard">載入中…</div></div>
 <div id="wrap"><canvas id="c" width="800" height="450"></canvas></div>
 <div id="hud" hidden>
   <div class="meta">
